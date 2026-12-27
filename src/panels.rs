@@ -1,0 +1,301 @@
+use crate::{El, Msg, Studio, library};
+use iced::{
+    Color, Event, Fill, Length, Rectangle, Renderer, Size, Theme,
+    advanced::{
+        Clipboard, Layout, Renderer as _, Shell, Widget, layout, mouse, renderer,
+        widget::{Tree, tree},
+    },
+    color, window,
+};
+use serde::{Deserialize, Serialize};
+use std::time::{Duration, Instant};
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Side {
+    Projects,
+    Preview,
+}
+
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Panels {
+    left: Option<f32>,
+    right: Option<f32>,
+    normal_size: Option<[f32; 2]>,
+    pub maximized: bool,
+}
+pub const MIN_SIZE: Size = Size::new(1060., 660.);
+pub const GUTTER: f32 = 18.;
+const TABLE_MIN: f32 = 396.;
+const RIGHT_MIN: f32 = 314.;
+const LEFT_MIN: f32 = 211.;
+const MARGINS: f32 = 48. + GUTTER;
+
+impl Panels {
+    pub fn window_size(&self) -> Size {
+        let [w, h] = self.normal_size.unwrap_or([1360., 830.]);
+        Size::new(w.max(MIN_SIZE.width), h.max(MIN_SIZE.height))
+    }
+
+    pub fn remember_window(&mut self, size: Size, maximized: bool) {
+        // A minimized window can report a zero client area.
+        if size.width <= 0. || size.height <= 0. {
+            return;
+        }
+        self.maximized = maximized;
+        if !maximized {
+            self.normal_size = Some([size.width, size.height]);
+        }
+    }
+
+    pub fn load() -> Self {
+        library::save_path()
+            .ok()
+            .and_then(|path| std::fs::read(path.with_file_name("panels.json")).ok())
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default()
+    }
+    pub fn save(&self) -> std::io::Result<()> {
+        let path = library::save_path()?.with_file_name("panels.json");
+        let dir = path.parent().unwrap();
+        std::fs::create_dir_all(dir)?;
+        let mut file = tempfile::NamedTempFile::new_in(dir)?;
+        serde_json::to_writer(&mut file, self)?;
+        file.as_file().sync_all()?;
+        file.persist(path).map_err(|e| e.error)?;
+        Ok(())
+    }
+    fn widths(&self, w: f32) -> (f32, f32) {
+        let max = w - MARGINS - TABLE_MIN;
+        let left = self
+            .left
+            .unwrap_or(if w < 1200. { 211. } else { 240. })
+            .clamp(LEFT_MIN, (max - RIGHT_MIN).clamp(LEFT_MIN, 480.));
+        let right = self
+            .right
+            .unwrap_or((w * 0.274).clamp(RIGHT_MIN, 432.))
+            .clamp(RIGHT_MIN, (max - left).max(RIGHT_MIN));
+        (left, right)
+    }
+    fn change(&mut self, w: f32, side: Side, desired: Option<f32>) {
+        let (left, right) = self.widths(w);
+        let max = w - MARGINS - TABLE_MIN;
+        match side {
+            Side::Projects => {
+                self.left = desired.map(|n| {
+                    n.round()
+                        .clamp(LEFT_MIN, (max - right).clamp(LEFT_MIN, 480.))
+                })
+            }
+            Side::Preview => {
+                self.right =
+                    desired.map(|n| n.round().clamp(RIGHT_MIN, (max - left).max(RIGHT_MIN)))
+            }
+        }
+    }
+}
+
+impl Studio {
+    pub fn sidebar_width(&self) -> f32 {
+        self.panels.widths(self.width).0
+    }
+    pub fn inspector_width(&self) -> f32 {
+        self.panels.widths(self.width).1
+    }
+    pub fn files_width(&self) -> f32 {
+        self.width - self.sidebar_width() - self.inspector_width() - MARGINS
+    }
+    pub fn resize_panel(&mut self, side: Side, width: Option<f32>, commit: bool) {
+        self.panels.change(self.width, side, width);
+        if commit && let Err(e) = self.panels.save() {
+            self.notice = crate::i18n::render("Не удалось сохранить ширину панелей. {e}", &[&e])
+        }
+    }
+    pub fn divider(&self, side: Side) -> El<'static> {
+        let width = if side == Side::Projects {
+            self.sidebar_width()
+        } else {
+            self.inspector_width()
+        };
+        El::new(Divider { side, width })
+    }
+}
+
+struct Divider {
+    side: Side,
+    width: f32,
+}
+#[derive(Default)]
+struct State {
+    start: Option<(f32, f32)>,
+    last_press: Option<Instant>,
+    moved: Option<f32>,
+    hover: bool,
+}
+impl Widget<Msg, Theme, Renderer> for Divider {
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<State>()
+    }
+    fn state(&self) -> tree::State {
+        tree::State::new(State::default())
+    }
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fixed(GUTTER), Fill)
+    }
+    fn layout(&mut self, _: &mut Tree, _: &Renderer, limits: &layout::Limits) -> layout::Node {
+        layout::Node::new(Size::new(GUTTER, limits.max().height))
+    }
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        _: &Renderer,
+        _: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Msg>,
+        _: &Rectangle,
+    ) {
+        let state = tree.state.downcast_mut::<State>();
+        let hover = cursor.is_over(layout.bounds());
+        if hover != state.hover {
+            state.hover = hover;
+            shell.request_redraw()
+        }
+        match event {
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) if hover => {
+                if state
+                    .last_press
+                    .take()
+                    .is_some_and(|t| t.elapsed() < Duration::from_millis(380))
+                {
+                    shell.publish(Msg::PanelWidth(self.side, None, true));
+                } else if let Some(p) = cursor.position() {
+                    state.start = Some((p.x, self.width));
+                    state.last_press = Some(Instant::now());
+                }
+            }
+            Event::Mouse(mouse::Event::CursorMoved { position }) if state.start.is_some() => {
+                // Absolute pointer movement remains accurate beyond the narrow handle.
+                let (x, width) = state.start.unwrap();
+                let dx = position.x - x;
+                if dx.abs() > 2. {
+                    state.last_press = None
+                }
+                let next = if self.side == Side::Projects {
+                    width + dx
+                } else {
+                    width - dx
+                };
+                state.moved = Some(next);
+                shell.publish(Msg::PanelWidth(self.side, Some(next), false));
+            }
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
+            | Event::Window(window::Event::Unfocused)
+                if state.start.is_some() =>
+            {
+                state.start = None;
+                if let Some(next) = state.moved.take() {
+                    shell.publish(Msg::PanelWidth(self.side, Some(next), true))
+                }
+            }
+            _ => return,
+        }
+        shell.capture_event();
+        shell.request_redraw()
+    }
+    fn mouse_interaction(
+        &self,
+        tree: &Tree,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        _: &Rectangle,
+        _: &Renderer,
+    ) -> mouse::Interaction {
+        if cursor.is_over(layout.bounds()) || tree.state.downcast_ref::<State>().start.is_some() {
+            mouse::Interaction::ResizingHorizontally
+        } else {
+            mouse::Interaction::None
+        }
+    }
+    fn draw(
+        &self,
+        tree: &Tree,
+        r: &mut Renderer,
+        _: &Theme,
+        _: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        _: &Rectangle,
+    ) {
+        let b = layout.bounds();
+        let active = tree.state.downcast_ref::<State>().start.is_some() || cursor.is_over(b);
+        let mut bar = |width: f32, height: f32, ink: Color| {
+            let bounds = Rectangle {
+                x: (b.center_x() - width / 2.).round(),
+                y: (b.center_y() - height / 2.).round(),
+                width,
+                height,
+            };
+            r.fill_quad(
+                renderer::Quad {
+                    bounds,
+                    border: iced::border::rounded(3.),
+                    ..Default::default()
+                },
+                ink,
+            );
+        };
+        if active {
+            bar(2., b.height - 20., color!(0xd3cfff))
+        }
+        bar(
+            4.,
+            if active { 58. } else { 40. },
+            if active {
+                crate::view::PURPLE
+            } else {
+                color!(0xc9cfde)
+            },
+        );
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn restore_layout_after_maximize_and_minimize() {
+        let mut p: Panels = serde_json::from_str(r#"{"left":300,"right":520}"#).unwrap();
+        assert_eq!(p.window_size(), Size::new(1360., 830.));
+        let normal = Size::new(1440., 900.);
+        p.remember_window(normal, false);
+        p.remember_window(Size::new(1920., 1040.), true);
+        p.remember_window(Size::new(0., 0.), false);
+        let mut restored: Panels =
+            serde_json::from_slice(&serde_json::to_vec(&p).unwrap()).unwrap();
+        assert!(restored.maximized);
+        assert_eq!(restored.window_size(), normal);
+        assert_eq!(restored.widths(normal.width), (300., 520.));
+        restored.remember_window(MIN_SIZE, false);
+        assert!(!restored.maximized);
+        assert_eq!(restored.window_size(), MIN_SIZE);
+        assert_eq!(restored.widths(normal.width), (300., 520.));
+    }
+    #[test]
+    fn sizing() {
+        let mut p = Panels::default();
+        p.change(1360., Side::Projects, Some(300.));
+        p.change(1360., Side::Preview, Some(520.));
+        assert_eq!(p.widths(1360.), (300., 520.));
+        for w in [1060., 1200., 1360., 1920.] {
+            let (left, right) = p.widths(w);
+            assert!(
+                left >= LEFT_MIN && right >= RIGHT_MIN && w - left - right - MARGINS >= TABLE_MIN
+            )
+        }
+        let mut p: Panels = serde_json::from_slice(&serde_json::to_vec(&p).unwrap()).unwrap();
+        assert_eq!(p.widths(1360.), (300., 520.));
+        p.change(1360., Side::Preview, None);
+        assert_eq!(p.widths(1360.), (300., 1360. * 0.274));
+    }
+}

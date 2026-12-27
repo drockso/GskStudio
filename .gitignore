@@ -1,0 +1,10 @@
+/target/
+__pycache__/
+*.pyc
+*.log
+*.pdb
+*.exe
+/workspace.json
+/panels.json
+/language.txt
+/snapshots/

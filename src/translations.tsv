@@ -1,0 +1,267 @@
+Все файлы	All files	Alle Dateien	Archivos	Tous les fichiers	全部文件
+Избранное	Favorites	Favoriten	Favoritos	Favoris	收藏
+Станок	Machine	Maschine	Máquina	Machine	机床
+Журнал операций	Activity log	Protokoll	Actividad	Journal	操作记录
+ПРОЕКТЫ	PROJECTS	PROJEKTE	PROYECTOS	PROJETS	项目
+Создать или импортировать проект	Create or import a project	Projekt erstellen oder importieren	Crear o importar proyecto	Créer ou importer un projet	创建或导入项目
+Лестничные схемы	Ladder	Ladder	Ladder	Ladder	梯形图
+Управление проектом	Manage project	Projekt verwalten	Gestionar proyecto	Gérer le projet	管理项目
+Добавить проект	Add project	Projekt hinzufügen	Añadir proyecto	Ajouter un projet	添加项目
+Контроллер	Controller	Steuerung	Controlador	Commande	控制器
+Настройки	Settings	Einstellungen	Ajustes	Paramètres	设置
+Горячие клавиши и справка	Shortcuts and help	Tastenkürzel und Hilfe	Atajos y ayuda	Raccourcis et aide	快捷键和帮助
+Проект	Project	Projekt	Proyecto	Projet	项目
+Действия с папкой	Folder actions	Ordneraktionen	Opciones de carpeta	Options du dossier	文件夹操作
+Очистить журнал	Clear log	Protokoll leeren	Borrar registro	Vider le journal	清空记录
+Настроить	Configure	Einrichten	Configurar	Configurer	配置
+Обновить каталог	Refresh directory	Verzeichnis laden	Actualizar lista	Actualiser la liste	刷新目录
+Открыть файл	Open file	Datei öffnen	Abrir archivo	Ouvrir	打开文件
+Добавить файлы	Add files	Dateien hinzufügen	Añadir archivos	Ajouter des fichiers	添加文件
+Добавить	Add	Hinzufügen	Añadir	Ajouter	添加
+Поиск на станке	Search machine	Auf Maschine suchen	Buscar en máquina	Chercher sur la machine	搜索机床文件
+Поиск по файлам и проектам	Find files or projects	Dateien oder Projekte suchen	Buscar archivos o proyectos	Rechercher un fichier ou projet	搜索文件或项目
+Очистить	Clear	Leeren	Borrar	Effacer	清空
+Фильтры	Filters	Filter	Filtros	Filtres	筛选
+Обновить данные с диска  ·  F5	Refresh local files · F5	Dateien aktualisieren · F5	Actualizar archivos · F5	Actualiser les fichiers · F5	刷新本地文件 · F5
+Только CNC	CNC only	Nur CNC	Solo CNC	CNC uniquement	仅 CNC
+Изменены после отправки	Changed since upload	Seit Upload geändert	Modificados tras el envío	Modifiés après envoi	发送后已修改
+Нет на диске	Missing files	Fehlende Dateien	No disponibles	Fichiers absents	文件缺失
+Имя файла	File name	Dateiname	Nombre	Nom	文件名
+Размер	Size	Größe	Tamaño	Taille	大小
+Изменён	Modified	Geändert	Modificado	Modifié	修改时间
+Нет совпадений	No matches	Keine Treffer	Sin resultados	Aucun résultat	没有匹配项
+Измените запрос или сбросьте фильтры.	Change your search or reset the filters.	Suche ändern oder Filter zurücksetzen.	Cambia la búsqueda o restablece los filtros.	Modifiez la recherche ou réinitialisez les filtres.	请修改搜索条件或重置筛选。
+Сбросить	Reset	Zurücksetzen	Restablecer	Réinitialiser	重置
+Прочитать каталог ЧПУ?	Read the CNC directory?	CNC-Verzeichnis lesen?	¿Leer el directorio CNC?	Lire le répertoire CNC ?	读取数控目录？
+Будет запрошен список программ из /user/NCPROG. Файлы на станке не изменятся.	Lists programs in /user/NCPROG without changing files on the machine.	Zeigt Programme in /user/NCPROG an. Maschinendateien bleiben unverändert.	Se listarán los programas de /user/NCPROG sin modificar los archivos de la máquina.	Affiche les programmes de /user/NCPROG sans modifier les fichiers de la machine.	列出 /user/NCPROG 中的程序，不会修改机床文件。
+Получить список	Get file list	Liste abrufen	Obtener lista	Charger la liste	获取列表
+Каталог пуст	Empty directory	Verzeichnis leer	Directorio vacío	Répertoire vide	目录为空
+Отправить файл можно из локальной библиотеки.	Send a file from your local library.	Datei aus der lokalen Bibliothek senden.	Envía un archivo desde la biblioteca local.	Envoyez un fichier depuis la bibliothèque locale.	可从本地文件库发送文件。
+Перейти к файлам	Browse files	Zu den Dateien	Ver archivos	Voir les fichiers	浏览文件
+Здесь будет избранное	No favorites yet	Noch keine Favoriten	Sin favoritos	Aucun favori	暂无收藏
+Нажмите звезду рядом с файлом, чтобы быстро вернуться к нему.	Click the star next to a file to find it quickly here.	Mit dem Stern neben einer Datei fügen Sie sie hier hinzu.	Pulsa la estrella junto a un archivo para encontrarlo aquí.	Cliquez sur l’étoile d’un fichier pour le retrouver ici.	点击文件旁的星标，即可在这里快速找到它。
+Раздел Ladder	Ladder files	Ladder-Dateien	Archivos Ladder	Fichiers Ladder	梯形图文件
+Добавьте файлы лестничных схем с компьютера. В Studio сохраняются только ссылки.	Add ladder diagrams from your computer. Studio stores links only.	Ladder-Dateien vom PC hinzufügen. Studio speichert nur Verweise.	Añade diagramas desde tu PC. Studio solo guarda enlaces.	Ajoutez des schémas depuis le PC. Studio conserve uniquement les liens.	从电脑添加梯形图。Studio 只保存文件链接。
+Добавить файлы Ladder	Add Ladder files	Ladder-Dateien hinzufügen	Añadir archivos Ladder	Ajouter des fichiers Ladder	添加梯形图文件
+В папке пока нет файлов	Empty folder	Ordner ist leer	Carpeta vacía	Dossier vide	文件夹为空
+Добавьте ссылки на файлы с компьютера. Оригиналы останутся на месте.	Link files from your PC. Originals stay where they are.	Dateien vom PC verknüpfen. Originale bleiben am Speicherort.	Enlaza archivos del PC. Los originales no se moverán.	Ajoutez des liens vers vos fichiers. Les originaux restent en place.	添加电脑上的文件链接，原文件保留在原位置。
+Добавьте первую программу	Add your first program	Erstes Programm hinzufügen	Añade tu primer programa	Ajoutez votre premier programme	添加第一个程序
+Перетащите файл CNC или проект NCP в окно приложения.	Drop a CNC file or NCP project into this window.	CNC-Datei oder NCP-Projekt ins Fenster ziehen.	Arrastra un archivo CNC o proyecto NCP a esta ventana.	Déposez un fichier CNC ou un projet NCP ici.	将 CNC 文件或 NCP 项目拖入窗口。
+Выбрать файл	Choose file	Datei wählen	Elegir archivo	Choisir un fichier	选择文件
+Не удалось обновить каталог	Directory refresh failed	Aktualisierung fehlgeschlagen	Error al actualizar	Échec de l’actualisation	目录刷新失败
+Снимок каталога  ·  {t}	Directory as of · {t}	Verzeichnisstand · {t}	Directorio a las · {t}	Répertoire à · {t}	目录快照 · {t}
+Каталог не загружен	Directory not loaded	Verzeichnis nicht geladen	Directorio sin cargar	Répertoire non chargé	未加载目录
+Общий размер  ·  {}	Total size · {}	Gesamtgröße · {}	Tamaño total · {}	Taille totale · {}	总大小 · {}
+↑  ↓   Выбор файла	↑ ↓ Select file	↑ ↓ Datei wählen	↑ ↓ Elegir archivo	↑ ↓ Choisir un fichier	↑ ↓ 选择文件
+G-код	G-code	G-Code	Código G	Code G	G 代码
+Файл пуст	Empty file	Datei ist leer	Archivo vacío	Fichier vide	空文件
+Копировать показанный код	Copy visible code	Angezeigten Code kopieren	Copiar código mostrado	Copier le code affiché	复制预览代码
+Чтение файла…	Reading file…	Datei wird gelesen…	Leyendo archivo…	Lecture en cours…	正在读取文件…
+Развернуть  ·  Enter	Expand · Enter	Vergrößern · Enter	Ampliar · Enter	Agrandir · Entrée	展开 · Enter
+Первые 256 КБ	First 256 KB	Erste 256 KB	Primeros 256 KB	Premiers 256 Ko	前 256 KB
+Строк: {}	Lines: {}	Zeilen: {}	Líneas: {}	Lignes : {}	行数：{}
+Обновить список	Refresh list	Liste aktualisieren	Actualizar lista	Actualiser la liste	刷新列表
+Действия с файлом	File actions	Dateiaktionen	Opciones de archivo	Options du fichier	文件操作
+Адрес ЧПУ	CNC address	CNC-Adresse	Dirección CNC	Adresse CNC	数控地址
+Порт	Port	Port	Puerto	Port	端口
+Номер в коде	Program number	Programmnummer	Número de programa	N° du programme	程序号
+Изменён после отправки	Changed since upload	Seit Upload geändert	Modificado tras el envío	Modifié après envoi	发送后已修改
+Не удалось проверить файл	Could not verify file	Prüfung fehlgeschlagen	No se pudo verificar	Échec de la vérification	无法验证文件
+Запросить размер	Check size	Größe abfragen	Consultar tamaño	Vérifier la taille	查询大小
+Проверьте путь к исходному файлу и обновите список.	Check the source path and refresh the list.	Quellpfad prüfen und Liste aktualisieren.	Comprueba la ruta y actualiza la lista.	Vérifiez le chemin source et actualisez la liste.	请检查源文件路径并刷新列表。
+Открыть другой файл	Open another file	Andere Datei öffnen	Abrir otro archivo	Ouvrir un autre fichier	打开其他文件
+Скачать на ПК	Download to PC	Auf PC laden	Descargar al PC	Télécharger sur le PC	下载到电脑
+Отправить на станок	Send to machine	An Maschine senden	Enviar a la máquina	Envoyer à la machine	发送到机床
+Сравнить с файлом на ПК	Compare with local file	Mit lokaler Datei vergleichen	Comparar con archivo local	Comparer au fichier local	与本地文件比较
+Сравнить со станком	Compare with machine	Mit Maschine vergleichen	Comparar con la máquina	Comparer à la machine	与机床文件比较
+Подключение	Connection	Verbindung	Conexión	Connexion	连接
+Порт UDP	UDP port	UDP-Port	Puerto UDP	Port UDP	UDP 端口
+Каталог	Directory	Verzeichnis	Directorio	Répertoire	目录
+Знаете номер программы? Её можно скачать без загрузки всего каталога.	Know the program number? Download it without loading the entire directory.	Programmnummer bekannt? Direkt laden, ohne das Verzeichnis abzurufen.	Si conoces el número, descarga el programa sin cargar el directorio completo.	Si vous connaissez le numéro, téléchargez le programme sans charger tout le répertoire.	已知程序号？无需加载整个目录即可下载。
+Скачать по имени	Download by name	Nach Namen laden	Descargar por nombre	Télécharger par nom	按名称下载
+Просмотр файла	File preview	Dateivorschau	Vista previa	Aperçu	文件预览
+Выберите программу в списке	Select a program from the list	Programm aus der Liste wählen	Elige un programa de la lista	Sélectionnez un programme	从列表中选择程序
+Операций пока нет	No activity yet	Noch keine Vorgänge	Sin actividad	Aucune opération	暂无操作
+Здесь будут результаты передач, проверок и запросов каталога.	Transfers, checks and directory requests will appear here.	Übertragungen, Prüfungen und Verzeichnisabfragen erscheinen hier.	Aquí aparecerán transferencias, verificaciones y consultas.	Les transferts, vérifications et requêtes de répertoire apparaîtront ici.	这里将显示传输、校验和目录查询结果。
+К файлам	Browse files	Zu den Dateien	Ver archivos	Voir les fichiers	查看文件
+Скрыть	Dismiss	Ausblenden	Ocultar	Masquer	隐藏
+Отмена	Cancel	Abbrechen	Cancelar	Annuler	取消
+Отмена операции…	Canceling…	Abbruch läuft…	Cancelando…	Annulation…	正在取消…
+Передача с обратным чтением и проверкой SHA-256. При отмене на ЧПУ может остаться неполная программа.	Sending and verifying by SHA-256 readback. Canceling may leave an incomplete program on the CNC.	Übertragung mit SHA-256-Rückleseprüfung. Bei Abbruch kann eine unvollständige Datei auf der CNC bleiben.	Envío y verificación SHA-256 por lectura. Cancelar puede dejar un programa incompleto en el CNC.	Envoi et vérification SHA-256 par relecture. L’annulation peut laisser un programme incomplet sur la CNC.	正在传输并回读校验 SHA-256。取消可能导致数控系统中留下不完整的程序。
+Локальный файл будет сохранён после окончания передачи.	The local file will be saved once the transfer finishes.	Die lokale Datei wird nach der Übertragung gespeichert.	El archivo se guardará al terminar la transferencia.	Le fichier local sera enregistré à la fin du transfert.	传输完成后将保存本地文件。
+Читаем файл с ЧПУ и сравниваем контрольные суммы.	Reading the CNC file and comparing checksums.	CNC-Datei wird gelesen und Prüfsummen werden verglichen.	Leyendo el archivo CNC y comparando sumas de verificación.	Lecture du fichier CNC et comparaison des sommes de contrôle.	正在读取数控文件并比较校验值。
+Ожидаем ответ контроллера по UDP.	Waiting for the controller’s UDP response.	Warten auf UDP-Antwort der Steuerung.	Esperando respuesta UDP del controlador.	En attente de la réponse UDP de la commande.	正在等待控制器的 UDP 响应。
+Отменить операцию	Cancel operation	Vorgang abbrechen	Cancelar operación	Annuler l’opération	取消操作
+Добавить в библиотеку	Add to library	Zur Bibliothek hinzufügen	Añadir a biblioteca	Ajouter à la bibliothèque	添加到文件库
+Создать проект	Create project	Projekt erstellen	Crear proyecto	Créer un projet	创建项目
+Собрать файлы в отдельном проекте Studio	Group files in a new Studio project	Dateien in einem neuen Studio-Projekt bündeln	Agrupar archivos en un proyecto de Studio	Regrouper des fichiers dans un projet Studio	在新 Studio 项目中组织文件
+Импортировать NCP	Import NCP	NCP importieren	Importar NCP	Importer un NCP	导入 NCP
+Скопировать структуру проекта GSKComm	Copy the GSKComm project structure	GSKComm-Projektstruktur kopieren	Copiar la estructura del proyecto GSKComm	Copier la structure du projet GSKComm	复制 GSKComm 项目结构
+Просмотреть без добавления в проект	Preview without adding to a project	Vorschau ohne Zuordnung zu einem Projekt	Ver sin añadir al proyecto	Aperçu sans ajout au projet	预览但不添加到项目
+Показать файлы	Show files	Dateien anzeigen	Mostrar archivos	Afficher les fichiers	显示文件
+Только .CNC	.CNC only	Nur .CNC	Solo .CNC	.CNC uniquement	仅 .CNC
+Нет доступа к файлу	Unavailable files	Nicht verfügbar	Sin acceso	Fichiers inaccessibles	无法访问的文件
+Переименовать	Rename	Umbenennen	Cambiar nombre	Renommer	重命名
+Новый проект	New project	Neues Projekt	Nuevo proyecto	Nouveau projet	新建项目
+Новая папка	New folder	Neuer Ordner	Nueva carpeta	Nouveau dossier	新建文件夹
+В папке	In folder	Im Ordner	En carpeta	Dans le dossier	所在文件夹
+Название	Name	Name	Nombre	Nom	名称
+Изменения сохраняются только в библиотеке Studio.	Changes are saved only in the Studio library.	Änderungen gelten nur für die Studio-Bibliothek.	Los cambios solo se guardan en la biblioteca de Studio.	Seule la bibliothèque Studio est modifiée.	仅在 Studio 文件库中保存更改。
+Добавить раздел Ladder	Include Ladder section	Ladder-Bereich hinzufügen	Incluir sección Ladder	Ajouter la section Ladder	添加梯形图区
+Сохранить	Save	Speichern	Guardar	Enregistrer	保存
+Создать	Create	Erstellen	Crear	Créer	创建
+Сохранить ссылки на локальные файлы	Save links to local files	Lokale Dateien verknüpfen	Guardar enlaces a archivos locales	Enregistrer les liens vers les fichiers locaux	保存本地文件链接
+Создать папку	Create folder	Ordner erstellen	Crear carpeta	Créer un dossier	创建文件夹
+Сгруппировать программы	Group programs	Programme gruppieren	Agrupar programas	Regrouper des programmes	将程序分组
+Изменить название в Studio	Change the name in Studio	Namen in Studio ändern	Cambiar nombre en Studio	Modifier le nom dans Studio	在 Studio 中更名
+Открыть Ladder	Open Ladder	Ladder öffnen	Abrir Ladder	Ouvrir Ladder	打开梯形图
+Добавить Ladder	Add Ladder	Ladder hinzufügen	Añadir Ladder	Ajouter Ladder	添加梯形图
+Раздел для файлов лестничных схем	Section for ladder diagrams	Bereich für Ladder-Dateien	Sección para diagramas Ladder	Section des schémas Ladder	存放梯形图文件
+Заново прочитать NCP	Reload NCP	NCP neu laden	Recargar NCP	Recharger le NCP	重新加载 NCP
+Заменить структуру в Studio данными из проекта	Replace Studio folders with the NCP structure	Studio-Struktur durch NCP-Daten ersetzen	Reemplazar la estructura de Studio con la del NCP	Remplacer la structure de Studio par celle du NCP	用 NCP 项目结构替换 Studio 中的结构
+Удалить проект	Delete project	Projekt löschen	Eliminar proyecto	Supprimer le projet	删除项目
+Удалить папку	Delete folder	Ordner löschen	Eliminar carpeta	Supprimer le dossier	删除文件夹
+Прочитать проект заново?	Reload project?	Projekt neu laden?	¿Recargar proyecto?	Recharger le projet ?	重新加载项目？
+Локальные изменения папок и ссылок в этом проекте Studio будут заменены содержимым NCP. Файлы на диске не изменятся.	The NCP will replace local folder and link changes in this Studio project. Files on disk will not change.	Der NCP-Inhalt ersetzt lokale Ordner und Verknüpfungen dieses Projekts. Dateien auf dem Datenträger bleiben unverändert.	El NCP reemplazará los cambios en las carpetas y enlaces del proyecto. Los archivos del disco no cambiarán.	Le NCP remplacera les dossiers et liens locaux de ce projet Studio. Les fichiers sur disque resteront intacts.	NCP 内容将替换此项目在 Studio 中的文件夹和链接更改。磁盘文件不会改变。
+Обновить проект	Reload project	Projekt neu laden	Recargar proyecto	Recharger le projet	重新加载项目
+Развернуть код	Expand code	Code vergrößern	Ampliar código	Agrandir le code	展开代码
+Открыть большой просмотр	Open large preview	Große Vorschau öffnen	Abrir vista ampliada	Ouvrir le grand aperçu	打开大图预览
+Показать в проводнике	Show in Explorer	Im Explorer anzeigen	Mostrar en el Explorador	Afficher dans l’Explorateur	在资源管理器中显示
+Открыть папку с исходным файлом	Open the source folder	Quellordner öffnen	Abrir la carpeta de origen	Ouvrir le dossier source	打开源文件夹
+Копировать путь	Copy path	Pfad kopieren	Copiar ruta	Copier le chemin	复制路径
+Полный путь к локальному файлу	Full local file path	Vollständiger lokaler Dateipfad	Ruta completa del archivo local	Chemin complet du fichier local	本地文件的完整路径
+Добавить в папку	Add to folder	In Ordner aufnehmen	Añadir a carpeta	Ajouter au dossier	添加到文件夹
+Сохранить ссылку в выбранном проекте	Save a link in the selected project	Verknüpfung im gewählten Projekt speichern	Guardar enlace en el proyecto seleccionado	Enregistrer un lien dans le projet choisi	在所选项目中保存链接
+Убрать из библиотеки	Remove from library	Aus Bibliothek entfernen	Quitar de la biblioteca	Retirer de la bibliothèque	从文件库移除
+Файл на диске не изменится	The file on disk will not change	Datei auf dem Datenträger bleibt unverändert	El archivo del disco no cambiará	Le fichier sur disque restera intact	磁盘文件不会改变
+Куда добавить файл?	Where should the file go?	Datei wo hinzufügen?	¿Dónde añadir el archivo?	Où ajouter le fichier ?	将文件添加到哪里？
+Сначала создайте проект через кнопку «Добавить».	Create a project first using Add.	Zuerst über „Hinzufügen“ ein Projekt erstellen.	Primero crea un proyecto con «Añadir».	Créez un projet avec « Ajouter ».	请先通过“添加”创建项目。
+Очистить журнал?	Clear activity log?	Protokoll leeren?	¿Borrar registro?	Vider le journal ?	清空操作记录？
+Все сохранённые записи об операциях будут удалены из Studio.	Studio will delete all saved activity records.	Alle gespeicherten Protokolleinträge werden gelöscht.	Se borrarán todos los registros de Studio.	Toutes les opérations enregistrées dans le journal seront supprimées.	将删除 Studio 中所有已保存的操作记录。
+Удалить проект из Studio?	Delete project from Studio?	Projekt aus Studio löschen?	¿Eliminar proyecto de Studio?	Supprimer le projet de Studio ?	从 Studio 删除项目？
+Убрать из библиотеки?	Remove from library?	Aus Bibliothek entfernen?	¿Quitar de la biblioteca?	Retirer de la bibliothèque ?	从文件库移除？
+{} «{}» и всё содержимое	{} “{}” and all its contents	{} „{}“ und alle Inhalte	{} «{}» y todo su contenido	{} « {} » et son contenu	{}“{}”及其全部内容
+Папка	Folder	Ordner	Carpeta	Dossier	文件夹
+Изменится только библиотека Studio. Программы на диске, в NCP и на станке останутся на месте.	Only the Studio library will change. Programs on disk, in the NCP and on the machine will stay intact.	Nur die Studio-Bibliothek ändert sich. Programme auf dem Datenträger, im NCP und auf der Maschine bleiben erhalten.	Solo cambiará la biblioteca de Studio. Los programas del disco, del NCP y de la máquina se conservarán.	Seule la bibliothèque Studio sera modifiée. Les programmes sur disque, dans le NCP et sur la machine resteront intacts.	仅更改 Studio 文件库。磁盘、NCP 和机床中的程序均保留。
+Убрать	Remove	Entfernen	Quitar	Retirer	移除
+Быстрые действия	Shortcuts	Tastenkürzel	Atajos	Raccourcis	快捷操作
+Поиск по списку	Search list	Liste durchsuchen	Buscar en la lista	Rechercher dans la liste	搜索列表
+Открыть CNC или NCP	Open CNC or NCP	CNC oder NCP öffnen	Abrir CNC o NCP	Ouvrir CNC ou NCP	打开 CNC 或 NCP
+Обновить текущий список	Refresh current list	Liste aktualisieren	Actualizar lista	Actualiser la liste	刷新当前列表
+Закрыть окно или сбросить поиск	Close dialog or clear search	Dialog schließen oder Suche löschen	Cerrar ventana o borrar búsqueda	Fermer ou effacer la recherche	关闭窗口或清空搜索
+Перетащите файл в окно или откройте его через меню. Правый клик по строке покажет действия. Звезда сохраняет файл в избранном.	Drop a file here or open it from the menu. Right-click a row for actions. Click the star to add a favorite.	Datei hierher ziehen oder über das Menü öffnen. Rechtsklick zeigt Aktionen. Der Stern markiert Favoriten.	Arrastra un archivo o ábrelo desde el menú. Haz clic derecho para ver acciones y pulsa la estrella para guardarlo en favoritos.	Déposez un fichier ou ouvrez-le depuis le menu. Un clic droit affiche les actions. L’étoile ajoute un favori.	拖入文件或从菜单打开。右键单击行查看操作，点击星标收藏。
+В библиотеке хранятся ссылки. Изменения не затрагивают исходный NCP. Для повторного импорта откройте меню проекта.	The library stores links. The original NCP stays intact. Use the project menu to import it again.	Die Bibliothek speichert Verweise. Das Original-NCP bleibt unverändert. Erneuter Import über das Projektmenü.	La biblioteca guarda enlaces. El NCP original no se modifica. Usa el menú del proyecto para volver a importarlo.	La bibliothèque conserve des liens. Le NCP d’origine reste intact. Réimportez-le depuis le menu du projet.	文件库仅保存链接，不会修改原始 NCP。可从项目菜单重新导入。
+Понятно	Got it	Verstanden	Entendido	Compris	知道了
+Настройки связи	Connection settings	Verbindungseinstellungen	Configuración de conexión	Paramètres de connexion	连接设置
+Контроллер ЧПУ	CNC controller	CNC-Steuerung	Controlador CNC	Commande CNC	数控控制器
+IP-адрес станка	Machine IP address	IP-Adresse der Maschine	Dirección IP de la máquina	Adresse IP de la machine	机床 IP 地址
+Порт ЧПУ	CNC port	CNC-Port	Puerto CNC	Port CNC	数控端口
+Каталог программ	Program directory	Programmverzeichnis	Carpeta de programas	Répertoire des programmes	程序目录
+Закрыть  ·  Esc	Close · Esc	Schließen · Esc	Cerrar · Esc	Fermer · Échap	关闭 · Esc
+Отправка на станок	Send to machine	An Maschine senden	Enviar a la máquina	Envoyer à la machine	发送到机床
+Сравнение файлов	Compare files	Dateien vergleichen	Comparar archivos	Comparer les fichiers	比较文件
+Запрос размера	Check file size	Größe abfragen	Consultar tamaño	Vérifier la taille	查询文件大小
+Скачать со станка	Download from machine	Von Maschine laden	Descargar de la máquina	Télécharger depuis la machine	从机床下载
+Имя программы на ЧПУ	Program name on CNC	Programmname auf der CNC	Nombre del programa en el CNC	Nom du programme sur la CNC	数控程序名
+Введите латинскую O, четыре цифры и расширение .CNC	Enter a Latin O, four digits and .CNC	Lateinisches O, vier Ziffern und .CNC eingeben	Escribe una O latina, cuatro dígitos y .CNC	Saisissez un O latin, quatre chiffres et .CNC	请输入英文字母 O、四位数字和 .CNC
+В коде указан номер {program}. При передаче он не изменится.	The code contains {program}. Transfer will not change this number.	Im Code steht {program}. Die Nummer bleibt beim Senden unverändert.	El código indica {program}. La transferencia no cambiará el número.	Le code indique {program}. Le transfert ne modifiera pas ce numéro.	代码中的程序号为 {program}，传输不会更改此编号。
+Разрешить замену одноимённого файла	Allow overwriting a file with the same name	Gleichnamige Datei überschreiben	Permitir reemplazar el archivo del mismo nombre	Autoriser le remplacement du fichier de même nom	允许覆盖同名文件
+После записи Studio прочитает программу обратно и сверит SHA-256. При обрыве связи на ЧПУ может остаться неполный файл.	Studio will read the program back and verify SHA-256. A lost connection may leave an incomplete file on the CNC.	Studio liest das Programm zurück und prüft SHA-256. Bei Verbindungsabbruch kann eine unvollständige Datei auf der CNC bleiben.	Studio volverá a leer el programa y verificará SHA-256. Si se pierde la conexión, el archivo del CNC puede quedar incompleto.	Studio relira le programme et vérifiera le SHA-256. Une coupure peut laisser un fichier incomplet sur la CNC.	写入后 Studio 将回读程序并校验 SHA-256。连接中断可能导致数控系统中留下不完整的文件。
+Далее выберите файл на компьютере. Сравнение SHA-256 не изменит файлы.	Next, select a local file. Comparing SHA-256 will not change either file.	Als Nächstes lokale Datei wählen. Der SHA-256-Vergleich ändert keine Dateien.	Elige un archivo local. La comparación SHA-256 no modificará los archivos.	Choisissez un fichier local. La comparaison SHA-256 ne modifiera aucun fichier.	接下来请选择本地文件。比较 SHA-256 不会更改文件。
+Сравним SHA-256 локального файла и программы на ЧПУ без записи на станок.	Compare SHA-256 checksums without writing to the machine.	SHA-256-Prüfsummen vergleichen, ohne auf die Maschine zu schreiben.	Comparar SHA-256 sin escribir en la máquina.	Comparer les sommes SHA-256 sans écrire sur la machine.	仅比较 SHA-256 校验值，不写入机床。
+Записать с заменой	Overwrite	Überschreiben	Sobrescribir	Remplacer	覆盖写入
+Отправить	Send	Senden	Enviar	Envoyer	发送
+Сравнить	Compare	Vergleichen	Comparar	Comparer	比较
+Запросить	Request	Abfragen	Consultar	Demander	查询
+Сохранить как…	Save as…	Speichern unter…	Guardar como…	Enregistrer sous…	另存为…
+Выполнено	Completed	Abgeschlossen	Completado	Terminé	已完成
+Не выполнено	Not completed	Nicht abgeschlossen	No completado	Non terminé	未完成
+Закрыть	Close	Schließen	Cerrar	Fermer	关闭
+Не удалось прочитать файл. {e}	Could not read the file. {e}	Datei nicht lesbar. {e}	No se pudo leer el archivo. {e}	Lecture impossible. {e}	无法读取文件。{e}
+Двоичный файл. Текстовый просмотр недоступен.	Binary file. Text preview unavailable.	Binärdatei. Keine Textvorschau verfügbar.	Archivo binario. Vista previa no disponible.	Fichier binaire. Aperçu texte indisponible.	二进制文件，无法预览文本。
+Сохранение отключено	Saving disabled	Speichern deaktiviert	Guardado desactivado	Enregistrement désactivé	已禁用保存
+Загрузка библиотеки	Loading library	Bibliothek laden	Cargando biblioteca	Chargement de la bibliothèque	加载文件库
+Библиотека только для чтения. Изменения временные.	Read-only library. Changes are temporary.	Bibliothek schreibgeschützt. Änderungen sind temporär.	Biblioteca de solo lectura. Los cambios son temporales.	Bibliothèque en lecture seule. Modifications temporaires.	文件库为只读，更改不会保存。
+Не удалось сохранить библиотеку. {e}	Could not save library. {e}	Speichern fehlgeschlagen. {e}	No se pudo guardar la biblioteca. {e}	Échec de l’enregistrement de la bibliothèque. {e}	无法保存文件库。{e}
+Вне проектов	Outside projects	Ohne Projekt	Sin proyecto	Hors projet	未归入项目
+Файлы на станке	Machine files	Maschinendateien	Archivos de máquina	Fichiers machine	机床文件
+ЧПУ	CNC	CNC	CNC	CNC	数控
+Локально	Local	Lokal	Local	Local	本地
+Импорт проекта	Import project	Projekt importieren	Importar proyecto	Importer un projet	导入项目
+Настройки сохранены	Settings saved	Einstellungen gespeichert	Ajustes guardados	Paramètres enregistrés	设置已保存
+Введите от 1 до 64 символов	Enter 1 to 64 characters	1 bis 64 Zeichen eingeben	Introduce de 1 a 64 caracteres	Saisissez 1 à 64 caractères	请输入 1 至 64 个字符
+Такое имя уже используется	This name is already in use	Name bereits vergeben	El nombre ya existe	Ce nom est déjà utilisé	名称已被使用
+Проверьте настройки связи	Check connection settings	Verbindung prüfen	Revisa la conexión	Vérifiez la connexion	检查连接设置
+Нужно имя вида O1234.CNC с латинской буквой O	Use a Latin O, as in O1234.CNC	Lateinisches O wie in O1234.CNC verwenden	Usa una O latina como en O1234.CNC	Utilisez un O latin comme dans O1234.CNC	请使用英文字母 O，格式如 O1234.CNC
+С чем сравнить программу на ЧПУ?	Select a file to compare with the CNC program	Datei zum CNC-Vergleich wählen	Elige un archivo para comparar con el CNC	Choisir le fichier à comparer au programme CNC	选择要与数控程序比较的文件
+Сохранить программу с ЧПУ	Save CNC program	CNC-Programm speichern	Guardar programa CNC	Enregistrer le programme CNC	保存数控程序
+Чтение каталога	Reading directory	Verzeichnis lesen	Leyendo directorio	Lecture du répertoire	正在读取目录
+Отправка {name}	Sending {name}	Senden: {name}	Envío de {name}	Envoi de {name}	发送 {name}
+Загрузка {name}	Downloading {name}	Download: {name}	Descarga de {name}	Téléchargement de {name}	下载 {name}
+Сравнение {name}	Comparing {name}	Vergleich: {name}	Comparación de {name}	Comparaison de {name}	比较 {name}
+Размер {name}	Size of {name}	Größe von {name}	Tamaño de {name}	Taille de {name}	大小：{name}
+Операция отменена	Operation canceled	Vorgang abgebrochen	Operación cancelada	Opération annulée	操作已取消
+Станок не ответил вовремя. Проверьте адрес, порт и подключение к сети.	Machine timed out. Check the address, port and network.	Zeitüberschreitung. Adresse, Port und Netzwerk prüfen.	Sin respuesta de la máquina. Revisa la dirección, el puerto y la red.	Délai dépassé. Vérifiez l’adresse, le port et le réseau.	机床响应超时。请检查地址、端口和网络。
+Содержимое файлов различается. Контрольные суммы SHA-256 не совпали.	Files differ. SHA-256 checksums do not match.	Dateien unterscheiden sich. SHA-256-Prüfsummen stimmen nicht überein.	Archivos distintos. Las sumas SHA-256 no coinciden.	Fichiers différents. Les sommes SHA-256 ne correspondent pas.	文件内容不同，SHA-256 校验值不一致。
+Программа не найдена на станке. Обновите каталог или проверьте имя.	Program not found on the machine. Refresh the list or check the name.	Programm nicht gefunden. Liste aktualisieren oder Namen prüfen.	Programa no encontrado en la máquina. Actualiza la lista o comprueba el nombre.	Programme introuvable. Actualisez la liste ou vérifiez le nom.	机床上未找到程序。请刷新目录或检查名称。
+Каталог обновлён. Файлов: {n}	Directory updated. Files: {n}	Verzeichnis aktualisiert. Dateien: {n}	Directorio actualizado. Archivos: {n}	Répertoire actualisé. Fichiers : {n}	目录已刷新。文件数：{n}
+Сначала завершите или отмените передачу	Finish or cancel the transfer first	Übertragung zuerst abschließen oder abbrechen	Primero termina o cancela la transferencia	Terminez ou annulez d’abord le transfert	请先完成或取消传输
+Обновление файлов	Refreshing files	Dateien werden aktualisiert	Actualizando archivos	Actualisation des fichiers	正在刷新文件
+Добавить файлы в проект	Add files to project	Dateien zum Projekt hinzufügen	Añadir archivos al proyecto	Ajouter des fichiers au projet	添加文件到项目
+Проект GSKComm	GSKComm project	GSKComm-Projekt	Proyecto GSKComm	Projet GSKComm	GSKComm 项目
+Открыть программу или проект	Open program or project	Programm oder Projekt öffnen	Abrir programa o proyecto	Ouvrir un programme ou projet	打开程序或项目
+Скопировано	Copied	Kopiert	Copiado	Copié	已复制
+Не удалось открыть папку	Could not open folder	Ordner nicht verfügbar	No se pudo abrir la carpeta	Impossible d’ouvrir le dossier	无法打开文件夹
+{bytes} Б	{bytes} B	{bytes} B	{bytes} B	{bytes} o	{bytes} B
+{:.1} КБ	{:.1} KB	{:.1} KB	{:.1} KB	{:.1} Ko	{:.1} KB
+{:.2} МБ	{:.2} MB	{:.2} MB	{:.2} MB	{:.2} Mo	{:.2} MB
+Введите IPv4-адрес станка	Enter the machine IPv4 address	IPv4-Adresse der Maschine eingeben	Introduce la dirección IPv4 de la máquina	Saisissez l’adresse IPv4 de la machine	请输入机床 IPv4 地址
+Укажите адрес одного контроллера	Enter a single controller address	Einzelne Steuerungsadresse angeben	Indica un solo controlador	Indiquez une seule commande	请输入单个控制器地址
+Порт ЧПУ должен быть от 1 до 65535	CNC port must be 1–65535	CNC-Port muss zwischen 1 und 65535 liegen	El puerto CNC debe ser de 1 a 65535	Port CNC entre 1 et 65535	数控端口范围为 1 至 65535
+Не найден каталог LocalAppData	LocalAppData not found	LocalAppData fehlt	No se encontró LocalAppData	LocalAppData introuvable	找不到 LocalAppData
+лестничные схемы	ladder	ladder	ladder	ladder	梯形图
+Не удалось прочитать {}. Сохранение отключено. {e}	Cannot read {}. Saving disabled. {e}	{} nicht lesbar. Speichern deaktiviert. {e}	No se pudo leer {}. Guardado desactivado. {e}	Lecture impossible de {}. Enregistrement désactivé. {e}	无法读取 {}。已禁用保存。{e}
+Этот проект уже есть в библиотеке	This project is already in the library	Projekt bereits in der Bibliothek	El proyecto ya está en la biblioteca	Projet déjà présent dans la bibliothèque	该项目已在文件库中
+Не удалось прочитать проект {}	Cannot read project {}	Projekt nicht lesbar: {}	No se puede leer el proyecto {}	Impossible de lire le projet {}	无法读取项目 {}
+Программы	Programs	Programme	Programas	Programmes	程序
+Системные файлы	System files	Systemdateien	Archivos de sistema	Fichiers système	系统文件
+Нет файла	Missing	Fehlt	Ausente	Absent	缺失
+Не удалось сохранить ширину панелей. {e}	Could not save panel widths. {e}	Spaltenbreiten nicht gespeichert. {e}	No se pudo guardar el ancho de paneles. {e}	Largeur des panneaux non enregistrée. {e}	无法保存面板宽度。{e}
+{remote}   •   {} байт	{remote} • {} bytes	{remote} • {} Byte	{remote} • {} bytes	{remote} • {} octets	{remote} • {} 字节
+Файл уже существует. Для замены включите перезапись.	File already exists. Enable overwrite to replace it.	Datei vorhanden. Überschreiben erlauben, um sie zu ersetzen.	El archivo ya existe. Activa la sobrescritura para reemplazarlo.	Le fichier existe. Autorisez son remplacement.	文件已存在。请允许覆盖以替换文件。
+Запись не подтверждена. На ЧПУ возможен неполный файл. {e}	Write not confirmed. The CNC file may be incomplete. {e}	Schreiben nicht bestätigt. CNC-Datei eventuell unvollständig. {e}	Escritura sin confirmar. El archivo CNC podría estar incompleto. {e}	Écriture non confirmée. Fichier CNC potentiellement incomplet. {e}	写入未确认，数控文件可能不完整。{e}
+Файл записан, проверка не пройдена. {e}	File written, verification failed. {e}	Datei geschrieben, Prüfung fehlgeschlagen. {e}	Archivo escrito, verificación fallida. {e}	Fichier écrit, échec de la vérification. {e}	文件已写入，但验证失败。{e}
+{remote}   •   {size} байт отправлено. SHA-256 совпадает.	{remote} • {size} bytes sent. SHA-256 matches.	{remote} • {size} Byte gesendet. SHA-256 stimmt überein.	{remote} • {size} bytes enviados. SHA-256 coincide.	{remote} • {size} octets envoyés. SHA-256 identique.	{remote} • 已发送 {size} 字节。SHA-256 一致。
+{remote}   •   {size} байт. SHA-256 совпадает.	{remote} • {size} bytes. SHA-256 matches.	{remote} • {size} Byte. SHA-256 stimmt überein.	{remote} • {size} bytes. SHA-256 coincide.	{remote} • {size} octets. SHA-256 identique.	{remote} • {size} 字节。SHA-256 一致。
+Язык интерфейса	Interface language	Sprache der Oberfläche	Idioma de la interfaz	Langue de l’interface	界面语言
+Нужен файл размером от 1 байта до 4 ГБ минус 1 байт	File size must be 1–4294967295 bytes	Dateigröße muss 1–4294967295 Byte betragen	El tamaño debe ser de 1 a 4294967295 bytes	Taille requise : 1 à 4294967295 octets	文件大小须为 1 至 4294967295 字节
+Размер файла изменился во время чтения	File size changed while reading	Dateigröße hat sich beim Lesen geändert	El tamaño cambió durante la lectura	La taille a changé pendant la lecture	读取期间文件大小已更改
+Было	Reference	Vergleich	Referencia	Référence	对照值
+В /user/NCDATA нет поддерживаемых файлов	No supported files in /user/NCDATA	Keine unterstützten Dateien in /user/NCDATA	Sin archivos compatibles en /user/NCDATA	Aucun fichier compatible dans /user/NCDATA	/user/NCDATA 中没有支持的文件
+В выбранной копии нет этого файла	File missing from this snapshot	Datei fehlt in dieser Kopie	Falta el archivo en esta copia	Fichier absent de cette copie	此备份没有该文件
+В выбранном файле	Selected file	Gewählte Datei	Archivo elegido	Fichier sélectionné	所选文件
+Данные ЧПУ	CNC data	CNC-Daten	Datos CNC	Données CN	数控数据
+Значение	Value	Wert	Valor	Valeur	数值
+Изменения	Changes	Änderungen	Cambios	Modifications	变化
+Инструмент	Tool offsets	Werkzeuge	Herramientas	Outils	刀补
+Неизвестный формат	Unknown format	Unbekanntes Format	Formato desconocido	Format inconnu	未知格式
+Нет строк для показа	No rows to display	Keine Zeilen	No hay filas	Aucune ligne	无可显示的行
+Ошибка CRC32	CRC32 mismatch	CRC32-Fehler	Error de CRC32	Erreur CRC32	CRC32 错误
+Папка снимков	Snapshot folder	Sicherungsordner	Carpeta de copias	Dossier des copies	备份文件夹
+Параметры	Parameters	Parameter	Parámetros	Paramètres	参数
+Переменные	Variables	Variablen	Variables	Variables	宏变量
+Показаны байты файла	Showing raw bytes	Rohbytes angezeigt	Bytes del archivo	Octets du fichier	显示文件字节
+Пустой файл или размер изменился	Empty file or size changed	Datei leer oder Größe geändert	Archivo vacío o tamaño modificado	Fichier vide ou taille modifiée	文件为空或大小已更改
+Различия вне таблицы. Откройте HEX	Changes outside the table. Open HEX	Unterschiede außerhalb der Tabelle. HEX öffnen	Cambios fuera de la tabla. Abra HEX	Écarts hors tableau. Ouvrez HEX	表格外有差异，请打开 HEX
+Снимки	Snapshots	Sicherungen	Copias	Copies	备份
+Снимок данных ЧПУ	CNC snapshot	CNC-Sicherung	Copia CNC	Sauvegarde CN	数控备份
+Снять копию	Take snapshot	Sichern	Crear copia	Sauvegarder	创建备份
+Сохраните параметры и коррекции на ПК. Макропеременные доступны, если ЧПУ отдаёт MACRO.MCO.	Back up parameters and offsets on this PC. Macro variables require MACRO.MCO from the CNC.	Parameter und Korrekturen lokal sichern. Makrovariablen benötigen MACRO.MCO von der CNC.	Guarde parámetros y correcciones en el PC. Las variables macro requieren MACRO.MCO del CNC.	Sauvegardez paramètres et corrections sur ce PC. Les variables macro nécessitent MACRO.MCO de la CN.	将参数和补偿备份到电脑。宏变量需要数控系统提供 MACRO.MCO。
+Строки	Rows	Zeilen	Filas	Lignes	行数
+Только чтение	Read only	Nur lesen	Solo lectura	Lecture seule	只读
+Файл больше 4 МБ	File exceeds 4 MB	Datei über 4 MB	Archivo de más de 4 MB	Fichier de plus de 4 Mo	文件超过 4 MB
+Файлы совпадают	Files match	Dateien identisch	Archivos idénticos	Fichiers identiques	文件相同
+Шаг винта	Pitch error	Spindelsteigung	Paso del husillo	Pas de vis	螺距补偿
+Значение без пересчёта единиц	Unscaled value	Unskalierter Wert	Valor sin convertir	Valeur brute	原始数值
+Выберите модель	Select model	Modell auswählen	Elegir modelo	Choisir le modèle	选择型号
+Выберите сетевую модель ЧПУ в настройках.	Select a network CNC model in settings.	Wählen Sie in den Einstellungen ein Netzwerk-CNC-Modell.	Seleccione un modelo CNC de red en los ajustes.	Sélectionnez un modèle CN réseau dans les paramètres.	请在设置中选择支持网络的数控型号。
