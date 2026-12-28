@@ -87,7 +87,7 @@ G-код	G-code	G-Code	Código G	Code G	G 代码
 Скрыть	Dismiss	Ausblenden	Ocultar	Masquer	隐藏
 Отмена	Cancel	Abbrechen	Cancelar	Annuler	取消
 Отмена операции…	Canceling…	Abbruch läuft…	Cancelando…	Annulation…	正在取消…
-Передача с обратным чтением и проверкой SHA-256. При отмене на ЧПУ может остаться неполная программа.	Sending and verifying by SHA-256 readback. Canceling may leave an incomplete program on the CNC.	Übertragung mit SHA-256-Rückleseprüfung. Bei Abbruch kann eine unvollständige Datei auf der CNC bleiben.	Envío y verificación SHA-256 por lectura. Cancelar puede dejar un programa incompleto en el CNC.	Envoi et vérification SHA-256 par relecture. L’annulation peut laisser un programme incomplet sur la CNC.	正在传输并回读校验 SHA-256。取消可能导致数控系统中留下不完整的程序。
+Передача с обратным чтением и проверкой SHA-256. При отмене на ЧПУ может остаться неполный файл.	Sending and verifying by SHA-256 readback. Canceling may leave an incomplete file on the CNC.	Übertragung mit SHA-256-Rückleseprüfung. Bei Abbruch kann eine unvollständige Datei auf der CNC bleiben.	Envío y verificación SHA-256 por lectura. Cancelar puede dejar un archivo incompleto en el CNC.	Envoi et vérification SHA-256 par relecture. L’annulation peut laisser un fichier incomplet sur la CNC.	正在传输并回读校验 SHA-256。取消可能导致数控系统中留下不完整的文件。
 Локальный файл будет сохранён после окончания передачи.	The local file will be saved once the transfer finishes.	Die lokale Datei wird nach der Übertragung gespeichert.	El archivo se guardará al terminar la transferencia.	Le fichier local sera enregistré à la fin du transfert.	传输完成后将保存本地文件。
 Читаем файл с ЧПУ и сравниваем контрольные суммы.	Reading the CNC file and comparing checksums.	CNC-Datei wird gelesen und Prüfsummen werden verglichen.	Leyendo el archivo CNC y comparando sumas de verificación.	Lecture du fichier CNC et comparaison des sommes de contrôle.	正在读取数控文件并比较校验值。
 Ожидаем ответ контроллера по UDP.	Waiting for the controller’s UDP response.	Warten auf UDP-Antwort der Steuerung.	Esperando respuesta UDP del controlador.	En attente de la réponse UDP de la commande.	正在等待控制器的 UDP 响应。
@@ -166,7 +166,7 @@ IP-адрес станка	Machine IP address	IP-Adresse der Maschine	Dirección
 Введите латинскую O, четыре цифры и расширение .CNC	Enter a Latin O, four digits and .CNC	Lateinisches O, vier Ziffern und .CNC eingeben	Escribe una O latina, cuatro dígitos y .CNC	Saisissez un O latin, quatre chiffres et .CNC	请输入英文字母 O、四位数字和 .CNC
 В коде указан номер {program}. При передаче он не изменится.	The code contains {program}. Transfer will not change this number.	Im Code steht {program}. Die Nummer bleibt beim Senden unverändert.	El código indica {program}. La transferencia no cambiará el número.	Le code indique {program}. Le transfert ne modifiera pas ce numéro.	代码中的程序号为 {program}，传输不会更改此编号。
 Разрешить замену одноимённого файла	Allow overwriting a file with the same name	Gleichnamige Datei überschreiben	Permitir reemplazar el archivo del mismo nombre	Autoriser le remplacement du fichier de même nom	允许覆盖同名文件
-После записи Studio прочитает программу обратно и сверит SHA-256. При обрыве связи на ЧПУ может остаться неполный файл.	Studio will read the program back and verify SHA-256. A lost connection may leave an incomplete file on the CNC.	Studio liest das Programm zurück und prüft SHA-256. Bei Verbindungsabbruch kann eine unvollständige Datei auf der CNC bleiben.	Studio volverá a leer el programa y verificará SHA-256. Si se pierde la conexión, el archivo del CNC puede quedar incompleto.	Studio relira le programme et vérifiera le SHA-256. Une coupure peut laisser un fichier incomplet sur la CNC.	写入后 Studio 将回读程序并校验 SHA-256。连接中断可能导致数控系统中留下不完整的文件。
+После записи Studio прочитает файл обратно и сверит SHA-256. При обрыве связи на ЧПУ может остаться неполный файл.	Studio will read the file back and verify SHA-256. A lost connection may leave an incomplete file on the CNC.	Studio liest die Datei zurück und prüft SHA-256. Bei Verbindungsabbruch kann eine unvollständige Datei auf der CNC bleiben.	Studio volverá a leer el archivo y verificará SHA-256. Si se pierde la conexión, el archivo del CNC puede quedar incompleto.	Studio relira le fichier et vérifiera le SHA-256. Une coupure peut laisser un fichier incomplet sur la CNC.	写入后 Studio 将回读文件并校验 SHA-256。连接中断可能导致数控系统中留下不完整的文件。
 Далее выберите файл на компьютере. Сравнение SHA-256 не изменит файлы.	Next, select a local file. Comparing SHA-256 will not change either file.	Als Nächstes lokale Datei wählen. Der SHA-256-Vergleich ändert keine Dateien.	Elige un archivo local. La comparación SHA-256 no modificará los archivos.	Choisissez un fichier local. La comparaison SHA-256 ne modifiera aucun fichier.	接下来请选择本地文件。比较 SHA-256 不会更改文件。
 Сравним SHA-256 локального файла и программы на ЧПУ без записи на станок.	Compare SHA-256 checksums without writing to the machine.	SHA-256-Prüfsummen vergleichen, ohne auf die Maschine zu schreiben.	Comparar SHA-256 sin escribir en la máquina.	Comparer les sommes SHA-256 sans écrire sur la machine.	仅比较 SHA-256 校验值，不写入机床。
 Записать с заменой	Overwrite	Überschreiben	Sobrescribir	Remplacer	覆盖写入
@@ -240,7 +240,7 @@ IP-адрес станка	Machine IP address	IP-Adresse der Maschine	Dirección
 В /user/NCDATA нет поддерживаемых файлов	No supported files in /user/NCDATA	Keine unterstützten Dateien in /user/NCDATA	Sin archivos compatibles en /user/NCDATA	Aucun fichier compatible dans /user/NCDATA	/user/NCDATA 中没有支持的文件
 В выбранной копии нет этого файла	File missing from this snapshot	Datei fehlt in dieser Kopie	Falta el archivo en esta copia	Fichier absent de cette copie	此备份没有该文件
 В выбранном файле	Selected file	Gewählte Datei	Archivo elegido	Fichier sélectionné	所选文件
-Данные ЧПУ	CNC data	CNC-Daten	Datos CNC	Données CN	数控数据
+Параметры ЧПУ	CNC parameters	CNC-Parameter	Parámetros CNC	Paramètres CN	数控参数
 Значение	Value	Wert	Valor	Valeur	数值
 Изменения	Changes	Änderungen	Cambios	Modifications	变化
 Инструмент	Tool offsets	Werkzeuge	Herramientas	Outils	刀补
@@ -265,3 +265,357 @@ IP-адрес станка	Machine IP address	IP-Adresse der Maschine	Dirección
 Значение без пересчёта единиц	Unscaled value	Unskalierter Wert	Valor sin convertir	Valeur brute	原始数值
 Выберите модель	Select model	Modell auswählen	Elegir modelo	Choisir le modèle	选择型号
 Выберите сетевую модель ЧПУ в настройках.	Select a network CNC model in settings.	Wählen Sie in den Einstellungen ein Netzwerk-CNC-Modell.	Seleccione un modelo CNC de red en los ajustes.	Sélectionnez un modèle CN réseau dans les paramètres.	请在设置中选择支持网络的数控型号。
+Выбрано	Selected	Ausgewählt	Seleccionados	Sélection	已选择
+Снять выделение	Clear selection	Auswahl aufheben	Borrar selección	Effacer la sélection	取消选择
+Выделить все	Select all	Alle auswählen	Seleccionar todo	Tout sélectionner	全选
+Отправить папку на станок	Send folder to machine	Ordner an Maschine senden	Enviar carpeta a máquina	Envoyer le dossier à la machine	发送文件夹到机床
+Все CNC, включая вложенные папки	All CNC files including subfolders	Alle CNC-Dateien inkl. Unterordner	Todos los CNC de la carpeta y subcarpetas	Tous les CNC, sous-dossiers compris	包含子文件夹中的所有 CNC 文件
+Подготовка файлов…	Preparing files…	Dateien werden vorbereitet…	Preparando archivos…	Préparation des fichiers…	正在准备文件…
+Пропущено файлов других типов	Other files skipped	Andere Dateien übersprungen	Otros archivos omitidos	Autres fichiers ignorés	跳过的其他文件
+Разрешить замену одноимённых файлов	Overwrite files with matching names	Gleichnamige Dateien überschreiben	Sobrescribir archivos del mismo nombre	Remplacer les fichiers de même nom	覆盖同名文件
+При ошибке очередь остановится. Уже записанные программы останутся на станке.	An error stops the queue. Programs already written remain on the machine.	Bei Fehlern wird gestoppt. Übertragene Programme bleiben auf der Maschine.	Si hay un error se detiene la cola. Los programas escritos se conservan.	En cas d’erreur, la file s’arrête. Les programmes écrits restent sur la machine.	发生错误时停止队列。已写入的程序保留在机床上。
+Совпадают имена на ЧПУ	Duplicate CNC destination	Doppelter CNC-Dateiname	Nombre CNC duplicado	Nom CN en double	数控文件名重复
+В папке нет программ CNC	No CNC programs in folder	Keine CNC-Programme im Ordner	La carpeta no contiene programas CNC	Aucun programme CNC dans le dossier	文件夹中没有 CNC 程序
+Отправлено и проверено	Sent and verified	Gesendet und geprüft	Enviados y verificados	Envoyés et vérifiés	已发送并验证
+Без имени	Untitled	Unbenannt	Sin título	Sans titre	未命名
+Есть символы вне Windows-1251	Some characters cannot be saved in Windows-1251	Zeichen außerhalb von Windows-1251	Hay caracteres fuera de Windows-1251	Certains caractères sont hors Windows-1251	存在 Windows-1251 无法保存的字符
+Заменено	Replaced	Ersetzt	Reemplazos	Remplacements	已替换
+Заменить	Replace	Ersetzen	Reemplazar	Remplacer	替换
+Заменить всё	Replace all	Alle ersetzen	Reemplazar todo	Tout remplacer	全部替换
+Заменить на	Replace with	Ersetzen durch	Reemplazar por	Remplacer par	替换为
+Изменить	Edit	Bearbeiten	Editar	Modifier	编辑
+Найти	Find	Suchen	Buscar	Rechercher	查找
+Не сохранять	Discard	Verwerfen	Descartar	Ignorer	不保存
+Номер строки	Line number	Zeilennummer	Número de línea	Numéro de ligne	行号
+Нужен текстовый файл G-кода	Expected a G-code text file	G-Code-Textdatei erforderlich	Se requiere texto de código G	Fichier texte de code G requis	需要 G 代码文本文件
+Нужен текстовый файл G-кода до 16 МБ	Open a G-code text file up to 16 MB	G-Code-Datei bis 16 MB öffnen	Abra código G de hasta 16 MB	Ouvrir un fichier de code G de 16 Mo maximum	请选择不超过 16 MB 的 G 代码文本文件
+Нумерация кадров	Block numbers	Satznummern	Numeración de bloques	Numéros de blocs	程序段编号
+Обнаружены переходы или циклы. Нумерация заблокирована.	Jumps or cycles detected. Numbering disabled.	Sprünge oder Zyklen erkannt. Nummerierung gesperrt.	Saltos o ciclos detectados. Numeración bloqueada.	Sauts ou cycles détectés. Numérotation bloquée.	检测到跳转或循环，已禁用编号。
+Перенумеровать	Renumber	Neu nummerieren	Renumerar	Renuméroter	重新编号
+Путь скопирован	Path copied	Pfad kopiert	Ruta copiada	Chemin copié	路径已复制
+Редактор G-кода	G-code editor	G-Code-Editor	Editor de código G	Éditeur de code G	G 代码编辑器
+Слишком много кадров	Too many blocks	Zu viele Sätze	Demasiados bloques	Trop de blocs	程序段过多
+Сначала сохраните актуальную версию файла	Save the current file first	Zuerst aktuelle Datei speichern	Guarde primero el archivo actual	Enregistrez d’abord le fichier actuel	请先保存当前文件
+Сохранено	Saved	Gespeichert	Guardado	Enregistré	已保存
+Сохранить изменения?	Save changes?	Änderungen speichern?	¿Guardar cambios?	Enregistrer les modifications ?	保存更改？
+Строка	Line	Zeile	Línea	Ligne	行
+Строка не найдена	Line not found	Zeile nicht gefunden	Línea no encontrada	Ligne introuvable	找不到行
+Убрать номера	Remove numbers	Nummern entfernen	Quitar números	Supprimer les numéros	删除编号
+Файл изменён на диске. Сохраните копию.	File changed on disk. Save a copy.	Datei wurde extern geändert. Kopie speichern.	Archivo modificado en disco. Guarde una copia.	Fichier modifié sur le disque. Enregistrez une copie.	磁盘上的文件已更改。请另存副本。
+Файл открыт в другой вкладке	File open in another tab	Datei in anderem Tab geöffnet	Archivo abierto en otra pestaña	Fichier ouvert dans un autre onglet	文件已在其他选项卡中打开
+Структура программы	Program outline	Programmstruktur	Estructura del programa	Plan du programme	程序结构
+Файл изменился. Передача остановлена.	File changed. Transfer stopped.	Datei geändert. Übertragung gestoppt.	Archivo modificado. Transferencia detenida.	Fichier modifié. Transfert interrompu.	文件已更改，传输已停止。
+Закрыть редактор	Close editor	Editor schließen	Cerrar editor	Fermer l’éditeur	关闭编辑器
+Блоки комментариев	Comment blocks	Kommentarblöcke	Bloques de comentarios	Blocs de commentaires	注释块
+Черновик	Draft	Entwurf	Borrador	Brouillon	草稿
+Правки сохранены в отдельной вкладке	Edits kept in a separate tab	Änderungen in separatem Tab behalten	Cambios conservados en otra pestaña	Modifications conservées dans un autre onglet	修改已保留在单独的选项卡中
+Обновлено с диска	Reloaded from disk	Vom Datenträger neu geladen	Actualizado desde el disco	Rechargé depuis le disque	已从磁盘重新加载
+Файл изменился во время чтения	File changed while reading	Datei beim Lesen geändert	El archivo cambió durante la lectura	Fichier modifié pendant la lecture	读取期间文件已更改
+Подготовка передачи…	Preparing transfer…	Übertragung vorbereiten…	Preparando transferencia…	Préparation du transfert…	准备传输…
+Скачивание со станка	Downloading from machine	Download von Maschine	Descargando de la máquina	Téléchargement depuis la machine	正在从机床下载
+Обратное чтение и проверка	Readback and verification	Rücklesen und Prüfen	Lectura y verificación	Relecture et vérification	回读并校验
+Всего передано	Total transferred	Insgesamt übertragen	Total transferido	Total transféré	总传输量
+Текущий этап	Current stage	Aktueller Schritt	Etapa actual	Étape en cours	当前阶段
+ЧПУ запрещает передачу файла в текущем режиме или состоянии. Повторите после завершения обработки.	The CNC blocks file transfer in its current mode or state. Retry after machining is complete.	Die CNC sperrt die Dateiübertragung im aktuellen Modus oder Zustand. Nach der Bearbeitung erneut versuchen.	El CNC bloquea la transferencia en el modo o estado actual. Reintente al finalizar el mecanizado.	La CN interdit le transfert dans son mode ou son état actuel. Réessayez après l’usinage.	数控系统当前模式或状态禁止文件传输。请在加工结束后重试。
+Код операции	Operation code	Operationscode	Código de operación	Code opération	操作码
+Неизвестная ошибка обмена с ЧПУ.	Unknown CNC communication error.	Unbekannter Kommunikationsfehler.	Error de comunicación desconocido.	Erreur de communication inconnue.	未知通信错误。
+ЧПУ не распознало команду.	The CNC did not recognize the command.	Die CNC kennt den Befehl nicht.	El CNC no reconoce el comando.	La CN ne reconnaît pas la commande.	数控系统无法识别指令。
+Длина данных не соответствует ожидаемой.	Unexpected data length.	Unerwartete Datenlänge.	Longitud de datos inesperada.	Longueur de données inattendue.	数据长度不符。
+ЧПУ не поддерживает запрошенный режим открытия файла.	Invalid file access mode.	Ungültiger Dateizugriffsmodus.	Modo de apertura incorrecto.	Mode d’ouverture incorrect.	文件打开模式无效。
+Неверный путь к файлу на ЧПУ.	Invalid file path on CNC.	Ungültiger CNC-Dateipfad.	Ruta de archivo incorrecta en el CNC.	Chemin de fichier incorrect sur la CN.	数控系统文件路径无效。
+ЧПУ не удалось открыть или создать файл.	The CNC could not open or create the file.	CNC kann die Datei nicht öffnen oder erstellen.	El CNC no pudo abrir o crear el archivo.	La CN ne peut pas ouvrir ou créer le fichier.	数控系统无法打开或创建文件。
+На ЧПУ исчерпан лимит одновременно открытых файлов.	The CNC has no free file handles.	Zu viele Dateien auf der CNC geöffnet.	Demasiados archivos abiertos en el CNC.	Trop de fichiers ouverts sur la CN.	数控系统没有可用的文件句柄。
+ЧПУ не распознало идентификатор открытого файла.	Invalid file handle.	Ungültige Dateikennung.	Identificador de archivo inválido.	Identifiant de fichier invalide.	文件句柄无效。
+Ошибка чтения или записи файла.	File read or write failed.	Lesen oder Schreiben der Datei fehlgeschlagen.	Error de lectura o escritura del archivo.	Échec de lecture ou d’écriture du fichier.	文件读写失败。
+Не удалось закрыть файл или каталог на ЧПУ.	Could not close the file or folder on the CNC.	Datei oder Ordner auf der CNC nicht geschlossen.	No se pudo cerrar el archivo o directorio.	Impossible de fermer le fichier ou le dossier.	无法关闭文件或目录。
+ЧПУ не удалось удалить файл.	The CNC could not delete the file.	CNC kann die Datei nicht löschen.	El CNC no pudo eliminar el archivo.	La CN ne peut pas supprimer le fichier.	数控系统无法删除文件。
+Путь не указывает на каталог.	The path does not point to a directory.	Der Pfad verweist auf keinen Ordner.	La ruta no indica un directorio.	Le chemin ne désigne pas un dossier.	路径不是目录。
+Вместо файла указан каталог.	Expected a file but found a folder.	Ordner statt Datei angegeben.	Se indicó una carpeta en lugar de un archivo.	Un dossier a été indiqué au lieu d’un fichier.	指定的是目录而非文件。
+Чтение запрещено. Возможно, файл открыт только для записи.	Cannot read. The file may be write-only.	Lesen nicht möglich. Datei evtl. nur zum Schreiben geöffnet.	No se puede leer. Posible acceso de solo escritura.	Lecture impossible. Fichier peut-être ouvert en écriture seule.	无法读取，文件可能以只写方式打开。
+Запись запрещена. Возможно, файл открыт только для чтения.	Cannot write. The file may be read-only.	Schreiben nicht möglich. Datei evtl. schreibgeschützt.	No se puede escribir. Posible archivo de solo lectura.	Écriture impossible. Fichier peut-être en lecture seule.	无法写入，文件可能为只读。
+Не удалось создать каталог на ЧПУ.	Could not create a folder on the CNC.	Ordner auf CNC nicht erstellt.	No se pudo crear el directorio en el CNC.	Impossible de créer le dossier sur la CN.	无法在数控系统上创建目录。
+Достигнут конец файла.	End of file reached.	Dateiende erreicht.	Fin de archivo alcanzado.	Fin du fichier atteinte.	已到文件末尾。
+Раздел памяти ЧПУ не подключён. Путь недоступен.	CNC volume not mounted. Path unavailable.	CNC-Laufwerk nicht eingebunden. Pfad nicht verfügbar.	Volumen del CNC sin montar. Ruta no disponible.	Volume CN non monté. Chemin indisponible.	存储分区未挂载，路径不可用。
+Не удалось получить имя раздела памяти ЧПУ.	Could not read the CNC partition name.	Name der CNC-Partition nicht lesbar.	No se pudo leer el nombre de la partición.	Impossible de lire le nom de la partition.	无法获取分区名称。
+Не удалось прочитать свойства файла. Проверьте путь и наличие файла на ЧПУ.	Cannot read file attributes. Check the path and file on the CNC.	Dateiattribute nicht lesbar. Pfad und Datei auf der CNC prüfen.	No se pueden leer los atributos. Compruebe la ruta y el archivo en el CNC.	Attributs illisibles. Vérifiez le chemin et le fichier sur la CN.	无法读取文件属性。请检查路径及文件是否存在。
+Недостаточно прав для операции с файлом на ЧПУ.	Insufficient permissions for this CNC file operation.	Keine Berechtigung für diesen Dateizugriff.	Permisos insuficientes para esta operación.	Droits insuffisants pour cette opération sur le fichier.	当前权限不足以操作该文件。
+ЧПУ использует этот файл. Проверьте, не выбрана ли эта программа на станке. Повторите, когда файл освободится.	The CNC is using this file. Check whether the program is selected on the machine. Retry when the file is free.	Die CNC verwendet die Datei. Prüfen Sie die Programmauswahl. Nach Freigabe erneut versuchen.	El CNC está usando el archivo. Compruebe si el programa está seleccionado. Reintente cuando quede libre.	La CN utilise ce fichier. Vérifiez si le programme est sélectionné. Réessayez une fois le fichier libéré.	数控系统正在使用该文件。请检查是否已选中该程序，待文件释放后重试。
+Не удалось отформатировать раздел памяти ЧПУ.	CNC partition formatting failed.	Formatieren der CNC-Partition fehlgeschlagen.	Error al formatear la partición del CNC.	Échec du formatage de la partition CN.	数控系统分区格式化失败。
+Достигнут предел количества файлов на ЧПУ.	CNC file count limit reached.	Maximale Dateianzahl auf der CNC erreicht.	Se alcanzó el límite de archivos del CNC.	Nombre maximal de fichiers atteint sur la CN.	数控系统文件数量已达上限。
+На ЧПУ недостаточно свободной памяти.	Insufficient free space on the CNC.	Zu wenig freier Speicher auf der CNC.	Espacio insuficiente en el CNC.	Espace insuffisant sur la CN.	数控系统可用空间不足。
+Имя файла не соответствует формату ЧПУ.	Filename does not match the CNC format.	Dateiname entspricht nicht dem CNC-Format.	El nombre no cumple el formato del CNC.	Le nom du fichier ne respecte pas le format de la CN.	文件名不符合数控系统格式。
+Достигнут предел одновременных подключений к ЧПУ.	CNC connection limit reached.	Maximale Anzahl von CNC-Verbindungen erreicht.	Límite de conexiones simultáneas alcanzado.	Limite de connexions simultanées atteinte.	数控系统连接数已达上限。
+Превышено время ожидания операции.	Operation timed out.	Zeitlimit für den Vorgang überschritten.	Tiempo de espera agotado.	Délai de l’opération dépassé.	操作超时。
+Буфер отправки заполнен.	Send buffer is full.	Sendepuffer voll.	Búfer de envío lleno.	Tampon d’envoi plein.	发送缓冲区已满。
+Не удалось отправить данные.	Data transmission failed.	Datenversand fehlgeschlagen.	Error al enviar datos.	Échec de l’envoi des données.	数据发送失败。
+Не удалось получить данные.	Data reception failed.	Datenempfang fehlgeschlagen.	Error al recibir datos.	Échec de la réception des données.	数据接收失败。
+Не удалось открыть файл на компьютере.	Could not open the file on the PC.	Datei auf dem PC nicht zu öffnen.	No se pudo abrir el archivo local.	Impossible d’ouvrir le fichier sur le PC.	无法打开计算机上的文件。
+Пользователь остановил передачу.	Transfer stopped by user.	Übertragung vom Benutzer gestoppt.	Transferencia detenida por el usuario.	Transfert arrêté par l’utilisateur.	用户已停止传输。
+Неверный параметр команды.	Invalid command parameter.	Ungültiger Befehlsparameter.	Parámetro de comando incorrecto.	Paramètre de commande incorrect.	命令参数无效。
+Файл пропущен.	File skipped.	Datei übersprungen.	Archivo omitido.	Fichier ignoré.	文件已跳过。
+Неизвестный код ответа ЧПУ. Сохраните код и номер операции для диагностики.	Unrecognized CNC response. Keep both codes for diagnostics.	Unbekannte CNC-Antwort. Beide Codes für die Diagnose notieren.	Respuesta desconocida. Conserve ambos códigos para el diagnóstico.	Réponse CN inconnue. Conservez les deux codes pour le diagnostic.	未知数控系统响应，请保留错误码和操作码以供诊断。
+Файл не подходит для выбранного каталога.	The file does not match the selected directory.	Die Datei passt nicht zum ausgewählten Ordner.	El archivo no corresponde a la carpeta seleccionada.	Le fichier ne correspond pas au dossier sélectionné.	文件不适用于所选目录。
+Прочитать каталоги ЧПУ?	Read CNC directories?	CNC-Ordner einlesen?	¿Leer directorios del CNC?	Lire les dossiers de la CN ?	读取数控系统目录？
+Будут загружены списки файлов из трёх каталогов.	File lists from all three folders will be loaded.	Dateilisten aus allen drei Ordnern werden geladen.	Se cargarán las listas de las tres carpetas.	Les listes des trois dossiers seront chargées.	将读取三个目录中的文件列表。
+Запись системных файлов и Ladder может изменить работу станка. Проверьте совместимость файла и наличие резервной копии.	Writing system or ladder files can change machine behavior. Check compatibility and backup availability.	System- und Ladder-Dateien können das Maschinenverhalten ändern. Kompatibilität und Sicherung prüfen.	Los archivos de sistema y Ladder pueden alterar la máquina. Compruebe compatibilidad y respaldo.	Les fichiers système et Ladder peuvent modifier le fonctionnement de la machine. Vérifiez la compatibilité et la sauvegarde.	写入系统或梯形图文件可能改变机床行为。请确认兼容性及备份。
+Подтверждаю запись этого файла на ЧПУ	I confirm writing this file to the CNC	Schreiben dieser Datei auf die CNC bestätigen	Confirmo la escritura de este archivo en el CNC	Je confirme l’écriture de ce fichier sur la CN	确认将此文件写入数控系统
+Для скачивания NCDATA выберите на станке режим EDIT и повторите попытку.	To download NCDATA, select EDIT on the CNC and try again.	Zum Abrufen von NCDATA an der CNC EDIT wählen und erneut versuchen.	Para descargar NCDATA, seleccione EDIT en el CNC y vuelva a intentarlo.	Pour télécharger NCDATA, sélectionnez EDIT sur la CN et réessayez.	下载 NCDATA 时请将机床切换到 EDIT 模式并重试。
+Биты	Bits	Bits	Bits	Bits	位
+Числа	Numbers	Zahlen	Números	Nombres	数值
+Оси	Axes	Achsen	Ejes	Axes	轴
+Шпиндели	Spindles	Spindeln	Husillos	Broches	主轴
+Имена осей	Axis names	Achsnamen	Nombres de ejes	Noms des axes	轴名
+Первая точка компенсации шага	First pitch compensation point	Erster Kompensationspunkt	Primer punto de compensación	Premier point de compensation	首个补偿点
+Последняя точка компенсации шага	Last pitch compensation point	Letzter Kompensationspunkt	Último punto de compensación	Dernier point de compensation	末个补偿点
+Разные типы параметров. Сравнение недоступно.	Different parameter types. Comparison unavailable.	Verschiedene Parametertypen. Kein Vergleich möglich.	Tipos distintos. No se pueden comparar.	Types différents. Comparaison indisponible.	参数类型不同，无法比较。
+Скрыть нули	Hide zeros	Nullen ausblenden	Ocultar ceros	Masquer les zéros	隐藏零值
+Коррекция	Offset	Korrektur	Corrector	Correction	补偿
+Износ	Wear	Verschleiß	Desgaste	Usure	磨损
+Компенсация шага	Pitch compensation	Steigungskompensation	Compensación de paso	Compensation de pas	螺距补偿
+В файле макропеременных все байты равны нулю.	The macro file contains only zeros.	Die Makrodatei enthält nur Nullen.	El archivo de macros solo contiene ceros.	Le fichier de macros ne contient que des zéros.	宏变量文件全为零。
+Показаны адреса в группах данных, а не номера параметров на панели ЧПУ.	IDs are group offsets, not CNC panel parameter numbers.	IDs sind Gruppenadressen, keine CNC-Parameternummern.	Los ID son direcciones de grupo, no números de parámetro del CNC.	Les identifiants sont des adresses de groupe et non des numéros de paramètres CN.	此处显示组内地址，而非数控面板参数号。
+Все группы	All groups	Alle Gruppen	Todos los grupos	Tous les groupes	所有组
+Справочник 980MDc	980MDc reference	980MDc-Referenz	Referencia 980MDc	Référence 980MDc	980MDc 参数说明
+Номера из справочника могут отличаться от адресов в снимке.	Reference numbers may differ from snapshot addresses.	Parameternummern können von den Adressen der Sicherung abweichen.	Los números de referencia pueden diferir de las direcciones de la copia.	Les numéros du guide peuvent différer des adresses de la copie.	参数编号可能与快照中的地址不同。
+Номер, код или описание	Number, code or description	Nummer, Code oder Beschreibung	Número, código o descripción	Numéro, code ou description	编号、代码或说明
+Справочник параметров	Parameter reference	Parameterverzeichnis	Referencia de parámetros	Guide des paramètres	参数说明
+≈ Предполагаемый номер параметра 980MDi. Сверьте его с панелью ЧПУ.	≈ Estimated 980MDi number. Verify on the CNC panel.	≈ Vermutete 980MDi-Nummer. An der CNC prüfen.	≈ Número 980MDi estimado. Verifíquelo en el panel.	≈ Numéro 980MDi estimé. Vérifier sur la CN.	≈ 推测的 980MDi 参数号。请在数控面板上核实。
+Только с описанием	With descriptions only	Nur mit Beschreibung	Solo con descripción	Avec description uniquement	仅显示有说明的项目
+Макропеременные	Macro variables	Makrovariablen	Variables macro	Variables macro	宏变量
+Как включить	Setup guide	Einrichtung	Cómo activar	Activation	启用说明
+Чтение со стойки…	Reading CNC…	CNC wird gelesen…	Leyendo CNC…	Lecture CN…	正在读取数控系统…
+Прочитать	Read	Lesen	Leer	Lire	读取
+Параметры состояния · 980MDi-H	Status parameters · 980MDi-H	Statusparameter · 980MDi-H	Parámetros de estado · 980MDi-H	Paramètres d’état · 980MDi-H	状态参数 · 980MDi-H
+На остановленном станке сверьте подсказку бита на экране. Если назначение отличается, ничего не меняйте.	With the machine stopped, check the bit description on screen. If it differs, leave the settings unchanged.	Bei stillstehender Maschine die Bitbeschreibung prüfen. Bei Abweichungen nichts ändern.	Con la máquina parada, compruebe la descripción del bit. Si difiere, no cambie nada.	Machine à l’arrêt, vérifiez la description du bit à l’écran. Si elle diffère, ne changez rien.	机床停止时核对屏幕上的位说明。若功能不符，请勿更改设置。
+0780 · BIT4 (GLINK) — удалённый мониторинг. Пятый справа.	0780 · BIT4 (GLINK) — remote monitoring. Fifth from the right.	0780 · BIT4 (GLINK) — Fernüberwachung. Fünftes Bit von rechts.	0780 · BIT4 (GLINK) — supervisión remota. Quinto por la derecha.	0780 · BIT4 (GLINK) — surveillance à distance. Cinquième bit à partir de la droite.	0780 · BIT4 (GLINK) — 远程监控，右起第五位。
+0701 · BIT3 (MODBUS) — связь Modbus. Четвёртый справа.	0701 · BIT3 (MODBUS) — Modbus communication. Fourth from the right.	0701 · BIT3 (MODBUS) — Modbus-Kommunikation. Viertes Bit von rechts.	0701 · BIT3 (MODBUS) — comunicación Modbus. Cuarto por la derecha.	0701 · BIT3 (MODBUS) — communication Modbus. Quatrième bit à partir de la droite.	0701 · BIT3 (MODBUS) — Modbus 通讯，右起第四位。
+Для выбранного протокола установите только его бит в 1. Остальные биты сохраните. Используйте доверенную сеть.	Set only the selected protocol’s bit to 1. Keep all other bits unchanged. Use a trusted network.	Nur das Bit des gewählten Protokolls auf 1 setzen. Andere Bits unverändert lassen. Ein vertrauenswürdiges Netzwerk verwenden.	Ponga a 1 solo el bit del protocolo elegido. Mantenga los demás sin cambios. Use una red de confianza.	Réglez uniquement le bit du protocole choisi sur 1. Gardez les autres bits inchangés. Utilisez un réseau de confiance.	仅将所选协议对应的位设为 1，保持其他位不变。请使用可信网络。
+Modbus не различает пустую ячейку и ноль.	Modbus cannot distinguish an empty cell from zero.	Modbus unterscheidet leere Zellen und Null nicht.	Modbus no distingue una celda vacía de un cero.	Modbus ne distingue pas une cellule vide d’un zéro.	Modbus 无法区分空值和零。
+Ошибка чтения	Read error	Lesefehler	Error de lectura	Erreur de lecture	读取错误
+Пусто	Empty	Leer	Vacío	Vide	空
+Чтение со стойки	Read from CNC	Von CNC lesen	Leer del CNC	Lire depuis la CN	从数控系统读取
+Выберите диапазон и нажмите «Прочитать» или F5.	Select a range and press Read or F5.	Bereich wählen und Lesen oder F5 drücken.	Elija un rango y pulse Leer o F5.	Choisissez une plage puis appuyez sur Lire ou F5.	选择范围并点击“读取”或按 F5。
+Сохраните параметры и коррекции на ПК. Для чтения со стойки откройте «Макропеременные».	Save parameters and offsets on this PC. Open Macro variables to read directly from the CNC.	Parameter und Korrekturen lokal sichern. Unter Makrovariablen direkt von der CNC lesen.	Guarde parámetros y correcciones en el PC. Abra Variables macro para leer del CNC.	Sauvegardez paramètres et corrections sur le PC. Ouvrez Variables macro pour lire la CN.	将参数和补偿保存至电脑。打开“宏变量”可直接读取数控系统数据。
+Диапазон	Range	Bereich	Rango	Plage	范围
+Все	All	Alle	Todas	Toutes	全部
+Системные	System	System	Sistema	Système	系统变量
+Скрыть пустые	Hide empty	Leere ausblenden	Ocultar vacías	Masquer les vides	隐藏空值
+Общие #100–199, #500–999. Для системных выберите GSKRM.	Common #100–199, #500–999. Select GSKRM for system variables.	Allgemein #100–199, #500–999. Für Systemvariablen GSKRM wählen.	Comunes #100–199, #500–999. Para variables del sistema seleccione GSKRM.	Communes #100–199, #500–999. Choisissez GSKRM pour les variables système.	公共变量 #100–199、#500–999。系统变量请选择 GSKRM。
+Общие #100–199, #500–999 и системные #1000–5325. Пропуски исключаются.	Common #100–199, #500–999 and system #1000–5325. Gaps are skipped.	Allgemein #100–199, #500–999 und System #1000–5325. Lücken werden übersprungen.	Comunes #100–199, #500–999 y de sistema #1000–5325. Se omiten los huecos.	Communes #100–199, #500–999 et système #1000–5325. Les intervalles non définis sont ignorés.	公共变量 #100–199、#500–999 和系统变量 #1000–5325。跳过未定义的编号。
+Статус ЧПУ	CNC status	CNC-Status	Estado CNC	État CN	数控状态
+Как включить GSKRM	Enable GSKRM	GSKRM aktivieren	Activar GSKRM	Activer GSKRM	如何启用 GSKRM
+Наблюдать	Monitor	Überwachen	Monitorizar	Surveiller	实时监控
+Наблюдение	Monitoring	Überwachung	En vivo	En direct	监控中
+Приостановить	Pause monitoring	Anzeige pausieren	Pausar vista	Suspendre le suivi	暂停监控
+Снимок	Snapshot	Momentaufnahme	Captura	Instantané	快照
+Обзор	Overview	Übersicht	Resumen	Aperçu	概览
+Аварии	Alarms	Alarme	Alarmas	Alarmes	报警
+Диагностика	Diagnostics	Diagnose	Diagnóstico	Diagnostic	诊断
+Данные устарели	Stale data	Veraltete Daten	Datos antiguos	Données périmées	数据已过期
+Нет данных	No data	Keine Daten	Sin datos	Aucune donnée	暂无数据
+Аварийный останов	Emergency stop	Not-Halt	Parada de emergencia	Arrêt d’urgence	急停
+Кадр	Block	Satz	Bloque	Bloc	程序段
+Главная УП	Main program	Hauptprogramm	Programa principal	Programme principal	主程序
+предупр.	warn.	Warn.	avisos	avert.	警告
+Подача	Feed	Vorschub	Avance	Avance	进给
+Шпиндель	Spindle	Spindel	Husillo	Broche	主轴
+Задано	Command	Soll	Consigna	Consigne	指令
+мм/мин	mm/min	mm/min	mm/min	mm/min	毫米/分
+мм/об	mm/rev	mm/U	mm/vuelta	mm/tr	毫米/转
+об/мин	rpm	U/min	rpm	tr/min	转/分
+мм	mm	mm	mm	mm	毫米
+Коррекции	Overrides	Korrekturen	Ajustes	Multiplicateurs	倍率
+Быстрый ход	Rapid traverse	Eilgang	Rápido	Rapide	快速移动
+Маховик	Handwheel	Handrad	Volante	Manivelle	手轮
+Координаты	Coordinates	Koordinaten	Coordenadas	Coordonnées	坐标
+Ось	Axis	Achse	Eje	Axe	轴
+Абсолютные	Absolute	Absolut	Absolutas	Absolues	绝对
+Относительные	Relative	Relativ	Relativas	Relatives	相对
+Остаток	To go	Restweg	Restante	Restant	剩余
+Счётчики	Counters	Zähler	Contadores	Compteurs	计数器
+Детали	Parts	Werkstücke	Piezas	Pièces	加工件数
+Корректор	Offset no.	Korrektur-Nr.	Corrector	Correcteur	刀补号
+Группа инструмента	Tool group	Werkzeuggruppe	Grupo de herramientas	Groupe d’outils	刀组
+Групп	Groups	Gruppen	Grupos	Groupes	组数
+Время	Time	Zeit	Tiempo	Temps	时间
+Работа	Run time	Laufzeit	En marcha	Marche	运行
+Резание	Cutting	Schnittzeit	Corte	Coupe	切削
+Активные G- и M-коды	Active G and M codes	Aktive G- und M-Codes	Códigos G y M activos	Codes G et M actifs	当前 G 和 M 代码
+Активные аварии	Active alarms	Aktive Alarme	Alarmas activas	Alarmes actives	当前报警
+Нет активных аварий	No active alarms	Keine aktiven Alarme	Sin alarmas activas	Aucune alarme active	当前无报警
+История аварий	Alarm history	Alarmhistorie	Historial de alarmas	Historique des alarmes	报警历史
+Загрузить весь журнал аварий ЧПУ.	Load the full CNC alarm log.	Gesamtes CNC-Alarmprotokoll laden.	Cargar todo el registro de alarmas del CNC.	Charger tout le journal des alarmes CN.	读取完整的数控报警日志。
+Модель	Model	Modell	Modelo	Modèle	型号
+Права GSKRM	GSKRM permissions	GSKRM-Rechte	Permisos GSKRM	Droits GSKRM	GSKRM 权限
+Чтение и запись	Read and write	Lesen und Schreiben	Lectura y escritura	Lecture et écriture	读写
+Нет доступа	Access denied	Zugriff verweigert	Acceso denegado	Accès refusé	拒绝访问
+Корректоры	Tool offsets	Werkzeugkorrekturen	Correctores	Correcteurs	刀补
+Время чтения	Read time	Lesedauer	Tiempo de lectura	Durée de lecture	读取耗时
+Чтение по номеру	Read by number	Nach Nummer lesen	Leer por número	Lecture par numéro	按编号读取
+Параметр ЧПУ	CNC parameter	CNC-Parameter	Parámetro CNC	Paramètre CN	数控参数
+Диагностический номер	Diagnostic number	Diagnosenummer	Número de diagnóstico	Numéro de diagnostic	诊断号
+Регистр PLC	PLC register	SPS-Register	Registro PLC	Registre API	PLC 寄存器
+Ось / шпиндель	Axis / spindle	Achse / Spindel	Eje / husillo	Axe / broche	轴 / 主轴
+Индекс инструмента	Tool index	Werkzeugindex	Índice de herramienta	Indice d’outil	刀具索引
+Тип PLC	PLC type ID	SPS-Typ	Tipo PLC	Type API	PLC 类型
+Номер	Number	Nummer	Número	Numéro	编号
+Длина инструмента	Tool length	Werkzeuglänge	Longitud de herramienta	Longueur d’outil	刀具长度
+Износ по длине	Length wear	Längenverschleiß	Desgaste longitudinal	Usure en longueur	长度磨损
+Радиус инструмента	Tool radius	Werkzeugradius	Radio de herramienta	Rayon d’outil	刀具半径
+Износ по радиусу	Radius wear	Radiusverschleiß	Desgaste radial	Usure du rayon	半径磨损
+Ресурс группы	Group life	Standzeit der Gruppe	Vida del grupo	Durée de vie du groupe	刀组寿命
+Использованный ресурс	Life used	Genutzte Standzeit	Vida consumida	Durée utilisée	已用寿命
+Состояние инструмента	Tool state	Werkzeugzustand	Estado de herramienta	État de l’outil	刀具状态
+Недоступные функции	Unavailable functions	Nicht verfügbare Funktionen	Funciones no disponibles	Fonctions indisponibles	不可用功能
+Дождитесь чтения макропеременных	Wait for macro variables to finish loading	Lesen der Makrovariablen abwarten	Espere a que termine la lectura de variables macro	Attendez la fin de la lecture des variables macro	请等待宏变量读取完成
+F5 — разовый снимок. В режиме наблюдения основные данные обновляются примерно раз в секунду.	F5 takes one snapshot. Monitoring refreshes key readings about once a second.	F5 ruft eine Momentaufnahme ab. Die Überwachung aktualisiert die wichtigsten Werte etwa einmal pro Sekunde.	F5 toma una captura. La supervisión actualiza los datos principales aproximadamente cada segundo.	F5 prend un instantané. Le suivi actualise les données principales environ une fois par seconde.	按 F5 读取一次。监控时主要数据约每秒刷新一次。
+Значения в единицах контроллера. Для PLC укажите числовой тип адреса из SDK.	Values use controller units. For PLC, enter the numeric address type from the SDK.	Werte in Steuerungseinheiten. Geben Sie bei SPS den numerischen Adresstyp aus dem SDK ein.	Valores en unidades del control. Para PLC, indique el tipo de dirección numérico del SDK.	Valeurs en unités de la CN. Pour l’API, saisissez le type d’adresse numérique du SDK.	数值采用控制器单位。对于 PLC，请输入 SDK 中的地址类型编号。
+Используйте доверенную сеть. Показания обновляются с задержкой. Состояние станка проверяйте на панели ЧПУ.	Use a trusted network. Readings are delayed. Verify machine status on the CNC panel.	Nutzen Sie ein vertrauenswürdiges Netzwerk. Die Anzeige ist zeitverzögert. Prüfen Sie den Maschinenstatus am CNC-Bedienfeld.	Use una red de confianza. Las lecturas llegan con retraso. Compruebe el estado en el panel CNC.	Utilisez un réseau de confiance. L’affichage est différé. Vérifiez l’état de la machine sur le pupitre de la CN.	请使用可信网络。数据有延迟，请在数控面板上确认机床状态。
+Показания получены последовательно. Состояние станка проверяйте на панели ЧПУ.	Readings are taken in sequence. Verify machine status on the CNC panel.	Die Werte werden nacheinander gelesen. Prüfen Sie den Maschinenstatus am CNC-Bedienfeld.	Las lecturas son secuenciales. Compruebe el estado en el panel CNC.	Les valeurs sont lues successivement. Vérifiez l’état de la machine sur le pupitre de la CN.	数据依次读取，请在数控面板上确认机床状态。
+Приостановите наблюдение для разового запроса.	Pause monitoring for a single request.	Pausieren Sie die Überwachung für eine Einzelabfrage.	Pause la supervisión para hacer una consulta puntual.	Suspendez le suivi pour effectuer une lecture ponctuelle.	请暂停监控后再单次查询。
+Проверьте IP стойки в настройках Studio. Для GSKRM используется TCP 6000. Нажмите F5 для разового чтения.	Check the CNC IP address in Studio settings. GSKRM uses TCP port 6000. Press F5 for one reading.	Prüfen Sie die CNC-IP in den Studio-Einstellungen. GSKRM nutzt TCP-Port 6000. Mit F5 einmal lesen.	Compruebe la IP del CNC en los ajustes de Studio. GSKRM usa el puerto TCP 6000. Pulse F5 para una lectura.	Vérifiez l’adresse IP de la CN dans les réglages de Studio. GSKRM utilise le port TCP 6000. Appuyez sur F5 pour lire une fois.	请在 Studio 设置中检查数控系统的 IP。GSKRM 使用 TCP 端口 6000。按 F5 读取一次。
+Установите GLINK в 1, сохранив остальные биты. Для GSKRM включать Modbus не требуется.	Set GLINK to 1 and leave all other bits unchanged. GSKRM does not require Modbus.	Setzen Sie GLINK auf 1 und lassen Sie die anderen Bits unverändert. GSKRM benötigt kein Modbus.	Ponga GLINK a 1 sin cambiar los otros bits. GSKRM no requiere Modbus.	Réglez GLINK sur 1 en conservant les autres bits. GSKRM ne nécessite pas Modbus.	将 GLINK 设为 1，保持其他位不变。GSKRM 无需启用 Modbus。
+Исходные значения в секундах	Raw values in seconds	Rohwerte in Sekunden	Valores originales en segundos	Valeurs brutes en secondes	原始值以秒为单位
+Исходные значения в миллисекундах	Raw values in milliseconds	Rohwerte in Millisekunden	Valores originales en milisegundos	Valeurs brutes en millisecondes	原始值以毫秒为单位
+Точность координат	Coordinate precision	Koordinatengenauigkeit	Precisión de coordenadas	Précision des coordonnées	坐标精度
+Единицы осей	Axis units	Achseinheiten	Unidades de eje	Unités des axes	轴单位
+Режим ЧПУ	CNC mode	CNC-Betriebsart	Modo CNC	Mode CN	数控模式
+Текущая УП	Current program	Aktuelles Programm	Programa actual	Programme en cours	当前程序
+Последний снимок	Last snapshot	Letzte Aufnahme	Última captura	Dernier instantané	上次快照
+Показано	Shown	Angezeigt	Se muestran	Affichés	已显示
+ч	h	Std.	h	h	小时
+мин	min	Min.	min	min	分钟
+Единицы счётчиков	Counter units	Zählereinheiten	Unidades de tiempo	Unités des compteurs	计时单位
+Интервал обновления	Refresh interval	Aktualisierungsintervall	Intervalo de actualización	Intervalle d’actualisation	刷新间隔
+MCP Сервер	MCP Server	MCP-Server	Servidor MCP	Serveur MCP	MCP 服务器
+Запущен	Running	Aktiv	En ejecución	En marche	运行中
+Выключен	Off	Aus	Inactivo	Arrêté	已关闭
+Включить	Enable	Aktivieren	Activar	Activer	启用
+Выключить	Disable	Deaktivieren	Desactivar	Désactiver	关闭
+Только этот компьютер	This computer only	Nur dieser PC	Solo este equipo	Ce PC uniquement	仅限本机
+Скопировать адрес	Copy URL	URL kopieren	Copiar URL	Copier l’URL	复制地址
+Ключ доступа	Access key	Zugriffsschlüssel	Clave de acceso	Clé d’accès	访问密钥
+Сменить ключ	Rotate key	Schlüssel ändern	Cambiar clave	Changer de clé	更换密钥
+Конфигурация Codex	Codex config	Codex-Konfiguration	Config. de Codex	Config. Codex	Codex 配置
+Вызовы	Calls	Aufrufe	Llamadas	Appels	调用
+Как подключить	How to connect	Verbindung einrichten	Cómo conectar	Connexion du client	连接说明
+Порт должен быть от 1 до 65535	Use a port from 1 to 65535	Port von 1 bis 65535 wählen	Use un puerto del 1 al 65535	Choisissez un port de 1 à 65535	端口范围为 1 到 65535
+ИИ работает в отдельном сеансе. Ваши вкладки и редактор остаются на месте. Файлы на ПК и станке общие.	AI works in a separate session. Your tabs and editor stay in place. PC and CNC files are shared.	Die KI arbeitet in einer eigenen Sitzung. Tabs und Editor bleiben unverändert. Dateien auf PC und CNC werden gemeinsam genutzt.	La IA trabaja en otra sesión. Sus pestañas y el editor se mantienen. Los archivos del PC y del CNC son compartidos.	L’IA dispose de sa propre session. Vos onglets et votre éditeur restent en place. Les fichiers du PC et de la CN sont partagés.	AI 在单独的会话中工作，不会切换您的选项卡或编辑器。电脑和机床上的文件共享。
+Включите сервер, чтобы скопировать ключ. Studio запомнит порт и состояние запуска.	Enable the server to copy the key. Studio remembers the port and whether to start the server.	Server aktivieren, um den Schlüssel zu kopieren. Studio speichert Port und Startzustand.	Active el servidor para copiar la clave. Studio recuerda el puerto y el estado de inicio.	Activez le serveur pour copier la clé. Studio mémorise le port et l’état de démarrage.	启用服务器后可复制密钥。Studio 会记住端口和启动状态。
+В клиенте добавьте MCP-сервер с транспортом Streamable HTTP и вставьте адрес. Оставьте Studio открытой.	In your client, add an MCP server using Streamable HTTP and paste the URL. Keep Studio open.	Im Client einen MCP-Server mit Streamable HTTP hinzufügen und die URL einfügen. Studio geöffnet lassen.	Añada un servidor MCP con Streamable HTTP en el cliente y pegue la URL. Mantenga Studio abierto.	Dans le client, ajoutez un serveur MCP via Streamable HTTP et collez l’URL. Gardez Studio ouvert.	在客户端中添加 Streamable HTTP 类型的 MCP 服务器并粘贴地址。保持 Studio 运行。
+Скопируйте ключ и добавьте заголовок Authorization. После Bearer поставьте пробел и вставьте ключ.	Copy the key and add an Authorization header. Type Bearer, a space, then paste the key.	Schlüssel kopieren und den Header Authorization hinzufügen. Bearer, ein Leerzeichen und den Schlüssel eingeben.	Copie la clave y añada la cabecera Authorization. Escriba Bearer, un espacio y la clave.	Copiez la clé et ajoutez l’en-tête Authorization. Saisissez Bearer, un espace puis la clé.	复制密钥并添加 Authorization 请求头。输入 Bearer 和一个空格，再粘贴密钥。
+Для Codex вместо ручной настройки вставьте скопированную конфигурацию в %USERPROFILE%\.codex\config.toml и перезапустите клиент.	For Codex, paste the copied config into %USERPROFILE%\.codex\config.toml instead of configuring manually, then restart the client.	Für Codex die kopierte Konfiguration in %USERPROFILE%\.codex\config.toml einfügen und den Client neu starten.	En Codex, pegue la configuración copiada en %USERPROFILE%\.codex\config.toml y reinicie el cliente.	Pour Codex, collez la configuration copiée dans %USERPROFILE%\.codex\config.toml et redémarrez le client.	使用 Codex 时将复制的配置粘贴到 %USERPROFILE%\.codex\config.toml 并重启客户端。
+Попросите модель вызвать studio_state. Счётчик вызовов выше покажет подключение.	Ask the model to call studio_state. Check the call counter above.	Das Modell zum Aufruf von studio_state auffordern und den Zähler prüfen.	Pida al modelo que llame a studio_state y compruebe el contador.	Demandez au modèle d’appeler studio_state et vérifiez le compteur.	让模型调用 studio_state，并查看上方的调用计数。
+Ключ и конфигурация дают доступ к файлам и ЧПУ. Не публикуйте ключ. После его смены обновите клиент.	The key and config grant file and CNC access. Keep the key private. Update the client after rotation.	Schlüssel und Konfiguration gewähren Zugriff auf Dateien und CNC. Schlüssel geheim halten und den Client nach dem Wechsel aktualisieren.	La clave y la configuración dan acceso a los archivos y al CNC. No publique la clave. Actualice el cliente al cambiarla.	La clé et la configuration donnent accès aux fichiers et à la CN. Gardez la clé privée et actualisez le client après tout changement.	密钥和配置允许访问文件和数控系统。请勿公开密钥，更换后请更新客户端。
+Абсолютные координаты, подача и обороты. Остальные данные обновляются реже.	Absolute position, feed and spindle speed. Other readings refresh less often.	Absolute Position, Vorschub und Drehzahl. Andere Daten werden seltener aktualisiert.	Posición absoluta, avance y revoluciones. Otros datos se actualizan con menor frecuencia.	Position absolue, avance et vitesse de broche. Les autres données sont actualisées moins souvent.	绝对坐标、进给和主轴转速。其他数据刷新较慢。
+Рабочие смещения	Work offsets	Nullpunktverschiebungen	Desplazamientos de trabajo	Décalages d’origine	工件坐标偏置
+Обновить	Refresh	Aktualisieren	Actualizar	Actualiser	刷新
+Разрешить ИИ изменять файлы и выбирать УП на станке	Allow AI to change files and select CNC programs	KI darf Dateien ändern und CNC-Programme auswählen	Permitir a la IA modificar archivos y seleccionar programas CNC	Autoriser l’IA à modifier les fichiers et à sélectionner des programmes CN	允许 AI 更改机床文件和选择加工程序
+ИИ может подтвердить отправку, замену, удаление файлов и выбор УП без запуска цикла.	AI can confirm uploads, overwrites, deletions and program selection without starting a cycle.	Die KI kann das Senden, Überschreiben und Löschen von Dateien sowie die Programmauswahl ohne Zyklusstart bestätigen.	La IA puede confirmar envíos, sobrescrituras, eliminaciones y la selección de programas sin iniciar el ciclo.	L’IA peut confirmer l’envoi, le remplacement et la suppression de fichiers ainsi que la sélection d’un programme sans lancer le cycle.	AI 可确认上传、覆盖、删除文件及选择加工程序，不启动循环。
+ИИ может читать файлы со станка и редактировать локальные копии. Изменение файлов на станке и выбор УП запрещены.	AI can read CNC files and edit local copies. CNC file changes and program selection are disabled.	Die KI kann CNC-Dateien lesen und lokale Kopien bearbeiten. Dateiänderungen auf der CNC und Programmauswahl sind gesperrt.	La IA puede leer archivos del CNC y editar copias locales. No puede modificar archivos en el CNC ni seleccionar programas.	L’IA peut lire les fichiers de la CN et modifier les copies locales. La modification sur la CN et la sélection de programmes sont désactivées.	AI 可读取数控文件并编辑本地副本。禁止修改机床文件或选择加工程序。
+Удалить со станка	Delete from CNC	Von CNC löschen	Eliminar del CNC	Supprimer de la CN	从数控系统删除
+Файлы будут удалены с ЧПУ без возможности отмены. Локальные копии сохранятся.	Files will be permanently deleted from the CNC. Local copies will be kept.	Dateien werden endgültig von der CNC gelöscht. Lokale Kopien bleiben erhalten.	Los archivos se eliminarán del CNC de forma permanente. Se conservarán las copias locales.	Les fichiers seront définitivement supprimés de la CN. Les copies locales seront conservées.	将永久删除数控系统中的文件。保留本地副本。
+Подтверждаю удаление системных файлов или Ladder	Confirm deletion of system or ladder files	Löschen von System- oder Ladder-Dateien bestätigen	Confirmar eliminación de archivos del sistema o Ladder	Confirmer la suppression des fichiers système ou Ladder	确认删除系统或梯形图文件
+Обновите каталог и проверьте результат.	Refresh the directory and check the result.	Verzeichnis aktualisieren und Ergebnis prüfen.	Actualice el directorio y compruebe el resultado.	Actualisez le dossier et vérifiez le résultat.	请刷新目录并检查结果。
+Каталог изменился. Обновите список и повторите выбор.	Directory changed. Refresh and reselect files.	Verzeichnis geändert. Aktualisieren und Dateien neu auswählen.	El directorio cambió. Actualice y vuelva a seleccionar.	Le dossier a changé. Actualisez et sélectionnez à nouveau les fichiers.	目录已更改。请刷新后重新选择文件。
+Удаление подтверждено	Deletion confirmed	Löschung bestätigt	Eliminación confirmada	Suppression confirmée	已确认删除
+Панель ЧПУ	CNC panel	CNC-Bedienfeld	Panel CNC	Pupitre CN	机床面板
+Для панели требуется GSK980MDi.	The panel requires a GSK980MDi.	Das Bedienfeld erfordert eine GSK980MDi.	El panel requiere un GSK980MDi.	Le pupitre nécessite une GSK980MDi.	此面板需要 GSK980MDi。
+Цикл	Cycle	Zyklus	Ciclo	Cycle	循环
+Референс осей	Axis reference	Achsreferenz	Referencia de ejes	Référence des axes	回零指示
+Обработка	Machining	Bearbeitung	Mecanizado	Usinage	加工
+Один кадр	Single block	Einzelsatz	Bloque a bloque	Bloc par bloc	单段
+Пропуск кадра	Block skip	Satz ausblenden	Omitir bloque	Saut de bloc	跳段
+Останов M01	M01 stop	M01-Stopp	Parada M01	Arrêt M01	选择停 M01
+Пробный ход	Dry run	Probelauf	Prueba en vacío	Marche à vide	空运行
+Блокировка осей	Axis lock	Achssperre	Bloqueo de ejes	Axes bloqués	机床锁
+Блокировка MST	MST lock	MST-Sperre	Bloqueo MST	Blocage MST	辅助锁
+Оборудование	Auxiliaries	Nebenaggregate	Auxiliares	Auxiliaires	辅助设备
+СОЖ	Coolant	Kühlmittel	Refrigerante	Arrosage	冷却
+Смазка	Lubrication	Schmierung	Lubricación	Graissage	润滑
+Свет	Light	Licht	Luz	Éclairage	工作灯
+Стружка	Chip conveyor	Späneförderer	Virutas	Convoyeur	排屑
+Конвейер выкл.	Conveyor off	Förderer aus	Cinta apagada	Convoyeur arrêté	排屑停止
+Реверс	Reverse	Rücklauf	Inversión	Inversion	反转
+Шаг / быстрый ход	Increment / rapid	Schritt / Eilgang	Paso / rápido	Pas / rapide	步距 / 快移
+Клавиши осей	Axis keys	Achstasten	Teclas de ejes	Touches des axes	轴按键
+Корректоры подачи и оборотов	Feed and spindle overrides	Vorschub- und Spindelkorrektur	Ajustes de avance y husillo	Corrections d’avance et de broche	进给与主轴倍率
+Входы X	X inputs	Eingänge X	Entradas X	Entrées X	输入 X
+Выходы Y	Y outputs	Ausgänge Y	Salidas Y	Sorties Y	输出 Y
+Последние изменения	Recent changes	Letzte Änderungen	Cambios recientes	Derniers changements	最近变化
+Изменений пока нет	No changes yet	Noch keine Änderungen	Sin cambios	Aucun changement	暂无变化
+Сигналы PLC	PLC signals	SPS-Signale	Señales PLC	Signaux API	PLC 信号
+Лампа	Lamp	Leuchte	Piloto	Voyant	指示灯
+Вход активен	Input active	Eingang aktiv	Entrada activa	Entrée active	输入有效
+Раскладка	Layout	Belegung	Distribución	Disposition	布局
+Короткие нажатия между опросами могут быть пропущены. Назначение сигналов зависит от Ladder.	Brief presses between readings can be missed. Signal assignments depend on the ladder program.	Kurze Tastendrücke zwischen Abfragen können fehlen. Die Belegung hängt vom SPS-Programm ab.	Las pulsaciones breves entre lecturas pueden pasar inadvertidas. La asignación depende del programa Ladder.	Les appuis brefs entre deux lectures peuvent passer inaperçus. Les signaux dépendent du programme Ladder.	两次读取之间的短按可能无法检测。信号分配取决于梯形图。
+Выгрузить открытую УП и выбрать заново после проверки (STOP)	Unload open program and reselect after verification (STOP)	Offenes Programm entladen und nach Prüfung neu wählen (STOP)	Descargar el programa y volver a seleccionarlo tras verificarlo (STOP)	Décharger le programme et le resélectionner après contrôle (STOP)	卸载当前程序，校验后重新选择 (STOP)
+Выгрузка УП не подтверждена. Проверьте STOP и выбор УП на ЧПУ.	Unload unconfirmed. Check STOP and the selected program on the CNC.	Entladen unbestätigt. STOP und Programmwahl prüfen.	Descarga sin confirmar. Compruebe STOP y el programa seleccionado.	Déchargement non confirmé. Vérifiez STOP et le programme sélectionné.	未确认卸载。请检查 STOP 和当前选择的程序。
+УП выгружена. Проверьте файл на ЧПУ перед выбором.	Program unloaded. Check the CNC file before selecting it.	Programm entladen. Datei vor Auswahl prüfen.	Programa descargado. Verifique el archivo antes de seleccionarlo.	Programme déchargé. Vérifiez le fichier avant de le sélectionner.	程序已卸载。重新选择前请检查文件。
+Повторный выбор УП не подтверждён. Проверьте ЧПУ.	Reselection unconfirmed. Check the CNC.	Erneute Auswahl unbestätigt. CNC prüfen.	Selección sin confirmar. Revise el CNC.	Nouvelle sélection non confirmée. Vérifiez la CN.	未确认重新选择。请检查数控系统。
+УП выбрана заново.	Program reselected.	Programm erneut gewählt.	Programa seleccionado de nuevo.	Programme resélectionné.	已重新选择程序。
+После команды выгрузки файл остался занят. Запись не началась. Освободите УП на стойке и повторите отправку.	File still in use after unload. Nothing written. Release the program on the CNC and retry.	Datei nach Entladen noch belegt. Nichts geschrieben. Programm an der CNC freigeben und erneut senden.	Archivo ocupado tras la descarga. No se escribió nada. Libere el programa en el CNC y reintente.	Fichier toujours occupé après déchargement. Aucune écriture. Libérez le programme sur la CN et réessayez.	卸载后文件仍被占用，未写入。请在数控系统上释放程序后重试。
+Проверьте файл и выбор УП на ЧПУ.	Check the file and program selection on the CNC.	Datei und Programmwahl an der CNC prüfen.	Compruebe el archivo y la selección en el CNC.	Vérifiez le fichier et la sélection sur la CN.	请检查文件和数控系统上的程序选择。
+Временно сменить УП и вернуть после проверки (STOP)	Switch temporarily and restore after verification (STOP)	Programm nach Prüfung wieder auswählen (STOP)	Cambiar y volver tras la verificación (STOP)	Changer puis rétablir après vérification (STOP)	临时切换，校验后恢复 (STOP)
+Временная УП	Temporary program	Zwischenprogramm	Programa temporal	Programme temporaire	临时程序
+Выберите другую временную УП на ЧПУ.	Choose a different temporary CNC program.	Anderes Zwischenprogramm wählen.	Seleccione otro programa temporal.	Choisissez un autre programme temporaire.	请选择其他临时程序。
+Временно выбрать O0000.CNC и вернуть УП после проверки (STOP)	Switch to O0000.CNC and restore after verification (STOP)	Zu O0000.CNC und nach Prüfung zurück wechseln (STOP)	Cambiar a O0000.CNC y volver tras verificar (STOP)	Passer à O0000.CNC et revenir après contrôle (STOP)	临时选择 O0000.CNC 并在校验后恢复 (STOP)
+Запись не началась.	Write did not start.	Schreiben nicht gestartet.	No se inició la escritura.	Écriture non démarrée.	未开始写入。
+Проверьте выбор УП на стойке. В STOP выберите другую УП и повторите отправку.	Check the CNC selection. In STOP select a different program and resend.	Programmwahl prüfen. In STOP anderes Programm wählen und erneut senden.	Compruebe el programa. En STOP seleccione otro y repita el envío.	Vérifiez la sélection. En STOP sélectionnez un autre programme et renvoyez.	请检查当前程序。在 STOP 下选择其他程序并重试。
+Переключаться на O0000.CNC (STOP). Для пустого файла записать O0000 и M30.	Switch to O0000.CNC (STOP). Initialize empty file with O0000 and M30.	Zu O0000.CNC wechseln (STOP). Leere Datei mit O0000 und M30 füllen.	Cambiar a O0000.CNC (STOP). Inicializar archivo vacío con O0000 y M30.	Passer à O0000.CNC (STOP). Initialiser le fichier vide avec O0000 et M30.	切换至 O0000.CNC (STOP)，空文件写入 O0000 和 M30。
+Временно выбрать O8999.CNC (STOP). Создать, если нет.	Temporarily select O8999.CNC (STOP). Create if missing.	O8999.CNC vorübergehend wählen (STOP). Bei Bedarf anlegen.	Seleccionar O8999.CNC temporalmente (STOP). Crear si falta.	Sélectionner O8999.CNC temporairement (STOP). Créer si absent.	临时选择 O8999.CNC (STOP)，不存在则创建。
+O8999.CNC занят другой программой. Файл сохранён без изменений.	O8999.CNC belongs to another program. File unchanged.	O8999.CNC ist belegt. Datei unverändert.	O8999.CNC ya está ocupado. Archivo sin cambios.	O8999.CNC est déjà utilisé. Fichier inchangé.	O8999.CNC 已占用。文件未改动。
+Открыть в редакторе	Open in editor	Im Editor öffnen	Abrir en editor	Ouvrir dans l’éditeur	在编辑器中打开
+Выбрать УП	Select program	Programm auswählen	Seleccionar programa	Sélectionner le programme	选择程序
+УП выбрана	Program selected	Programm ausgewählt	Programa seleccionado	Programme sélectionné	已选择程序
+Сохранить на станке	Save to CNC	Auf CNC speichern	Guardar en CNC	Enregistrer sur la CN	保存到数控系统
+Адрес ЧПУ изменился. Верните прежнее подключение или сохраните локальную копию.	CNC address changed. Restore the connection or save a local copy.	CNC-Adresse geändert. Verbindung wiederherstellen oder lokale Kopie speichern.	Dirección CNC modificada. Restaure la conexión o guarde una copia local.	Adresse CN modifiée. Rétablissez la connexion ou enregistrez une copie locale.	数控系统地址已更改。请恢复连接或保存本地副本。
+УП изменилась на станке. Сохраните локальную копию и откройте УП заново.	Program changed on the CNC. Save a local copy and reopen the program.	Programm auf der CNC geändert. Lokale Kopie speichern und Programm erneut öffnen.	El programa cambió en el CNC. Guarde una copia local y vuelva a abrirlo.	Programme modifié sur la CN. Enregistrez une copie locale et rouvrez le programme.	数控系统中的程序已更改。请保存本地副本并重新打开程序。
+Изменение параметров	Edit parameters	Parameter ändern	Editar parámetros	Modifier les paramètres	修改参数
+Проверка данных на ЧПУ через GSKRM	Verifying CNC data via GSKRM	CNC-Daten über GSKRM prüfen	Verificando los datos del CNC mediante GSKRM	Vérification des données CN via GSKRM	正在通过 GSKRM 校验数控数据
+Бит	Bit	Bit	Bit	Bit	位
+Бит параметра	Parameter bit	Parameterbit	Bit de parámetro	Bit de paramètre	参数位
+Журнал изменений	Change history	Änderungsprotokoll	Historial de cambios	Historique des modifications	修改记录
+Записать	Write	Schreiben	Escribir	Écrire	写入
+Записать переменную	Set macro variable	Makrovariable setzen	Escribir variable macro	Écrire une variable macro	写入宏变量
+Здесь появятся записи из Studio и MCP.	Changes from Studio and MCP will appear here.	Hier erscheinen Änderungen aus Studio und MCP.	Aquí se mostrarán los cambios de Studio y MCP.	Les modifications de Studio et MCP apparaîtront ici.	此处将显示来自 Studio 和 MCP 的修改记录。
+Новое значение	New value	Neuer Wert	Valor nuevo	Nouvelle valeur	新值
+Ось или шпиндель 0–5. Для общего параметра укажите 0.	Axis or spindle 0–5. Use 0 for a common parameter.	Achse oder Spindel 0–5. Für allgemeine Parameter 0 eingeben.	Eje o husillo 0–5. Utilice 0 para un parámetro común.	Axe ou broche de 0 à 5. Saisissez 0 pour un paramètre commun.	轴或主轴编号为 0 至 5。通用参数请填 0。
+Очистить переменную	Clear macro variable	Makrovariable leeren	Borrar variable macro	Effacer une variable macro	清空宏变量
+Подтверждение записи	Confirm write	Schreiben bestätigen	Confirmar escritura	Confirmer l’écriture	确认写入
+Проверить	Review	Prüfen	Revisar	Vérifier	核对
+Проверьте адрес и значение. Изменение повлияет на работу станка.	Check the address and value. This change will affect machine operation.	Adresse und Wert prüfen. Diese Änderung wirkt sich auf den Maschinenbetrieb aus.	Revise la dirección y el valor. El cambio afectará al funcionamiento de la máquina.	Vérifiez l’adresse et la valeur. La modification affectera le fonctionnement de la machine.	请核对地址和值。此更改会影响机床运行。
+Текущее значение	Current value	Aktueller Wert	Valor actual	Valeur actuelle	当前值
+Требуется STOP без аварий	Requires STOP with no active alarms	STOP ohne aktive Alarme erforderlich	Se requiere STOP sin alarmas activas	Mode STOP sans alarme active requis	需处于 STOP 状态且无报警
+Данные устарели. Прочитайте значение заново.	Data has changed or expired. Read the value again.	Daten veraltet. Wert erneut lesen.	Los datos han cambiado o caducado. Vuelva a leer el valor.	Les données ne sont plus à jour. Relisez la valeur.	数据已变更或过期。请重新读取。
+Значение не изменилось	Value unchanged	Wert unverändert	Valor sin cambios	Valeur inchangée	值未更改
+Идёт запись данных ЧПУ	A CNC write is in progress	CNC-Schreibvorgang läuft	Escritura en el CNC en curso	Écriture CN en cours	正在写入数控数据
+На ЧПУ нет права записи GSKRM	CNC has not granted GSKRM write access	CNC erlaubt keinen Schreibzugriff über GSKRM	El CNC no permite escribir mediante GSKRM	La CN refuse l’écriture via GSKRM	数控系统未授予 GSKRM 写入权限
+Не подтверждено	Unconfirmed	Unbestätigt	Sin confirmar	Non confirmé	未确认
+Нет результата	No result yet	Noch kein Ergebnis	Sin resultado	En attente de résultat	暂无结果
+Ошибка журнала	Change log error	Protokollfehler	Error del historial	Erreur du journal	日志错误
+Проверено	Verified	Geprüft	Verificado	Vérifié	已验证
+Проверьте номер, ось и бит	Check the number, axis and bit	Nummer, Achse und Bit prüfen	Compruebe el número, el eje y el bit	Vérifiez le numéro, l’axe et le bit	请检查编号、轴和位
+Расхождение	Mismatch	Abweichung	Discrepancia	Écart	不一致
+Разрешить ИИ изменять параметры ЧПУ	Allow AI to change CNC parameters	KI darf CNC-Parameter ändern	Permitir a la IA cambiar parámetros del CNC	Autoriser l’IA à modifier les paramètres CN	允许 AI 修改数控参数
+Макропеременные, параметры, коррекции и компенсация шага. Требуется отдельное подтверждение MCP.	Macro variables, parameters, offsets and pitch compensation. A separate MCP confirmation is required.	Makrovariablen, Parameter, Korrekturen und Steigungskompensation. Separate MCP-Bestätigung erforderlich.	Variables macro, parámetros, correctores y compensación de paso. Se requiere una confirmación aparte por MCP.	Variables macro, paramètres, correcteurs et compensation de pas. Une confirmation MCP distincte est requise.	宏变量、参数、刀补及螺距补偿。需要单独通过 MCP 确认。
+Запись коррекций H/D не проверена на реальном станке.	H/D offset writes have not been tested on a physical CNC.	Schreiben von H/D-Korrekturen wurde noch nicht an einer realen CNC getestet.	La escritura de correctores H/D no se ha probado en una máquina real.	L’écriture des correcteurs H/D n’a pas été testée sur une machine réelle.	H/D 刀补写入尚未在实际机床上验证。
+При отмене уже отправленная команда останется в силе.	Cancelling cannot undo a command already sent.	Abbrechen macht eine bereits gesendete Anweisung nicht rückgängig.	Cancelar no revierte un comando ya enviado.	L’annulation ne peut pas annuler une commande déjà envoyée.	取消操作无法撤回已发送的指令。
+Для отправки системных файлов NCDATA нужны оба разрешения.	Uploading NCDATA system files requires both permissions.	Zum Senden von NCDATA-Systemdateien sind beide Berechtigungen nötig.	El envío de archivos del sistema NCDATA requiere ambos permisos.	L’envoi de fichiers système NCDATA nécessite les deux autorisations.	上传 NCDATA 系统文件需要同时启用这两项权限。
+Значение параметра целиком	Full parameter value	Gesamter Parameterwert	Valor completo del parámetro	Valeur complète du paramètre	完整参数值
+Выполнение отменено или разрешение отозвано.	Cancelled or permission revoked.	Abgebrochen oder Berechtigung entzogen.	Operación cancelada o permiso revocado.	Opération annulée ou autorisation retirée.	操作已取消或权限已撤销。
+Выберите бит для изменения	Select a bit to edit	Bit zum Ändern wählen	Seleccione un bit para editar	Sélectionnez un bit à modifier	选择要修改的位
+доступ запрещён	access denied	Zugriff verweigert	acceso denegado	accès refusé	拒绝访问
+только чтение	read only	nur Lesen	solo lectura	lecture seule	只读
+чтение и запись	read and write	Lesen und Schreiben	lectura y escritura	lecture et écriture	读写
+Истекло время ожидания {name}. Проверьте поддержку GSKRM и настройки удалённого мониторинга. Подробности — {err}	{name} timed out. Check GSKRM support and remote monitoring settings. Details — {err}	Zeitüberschreitung bei {name}. GSKRM-Unterstützung und Fernüberwachung prüfen. Details — {err}	Tiempo de espera agotado para {name}. Compruebe la compatibilidad con GSKRM y la configuración de supervisión remota. Detalles — {err}	Délai dépassé pour {name}. Vérifiez la prise en charge de GSKRM et les paramètres de surveillance à distance. Détails — {err}	{name} 超时。请检查是否支持 GSKRM 以及远程监控设置。详情 — {err}
+Модель ЧПУ изменилась. Прочитайте значение заново.	CNC model changed. Read the value again.	CNC-Modell geändert. Wert erneut lesen.	Ha cambiado el modelo de CNC. Vuelva a leer el valor.	Le modèle de CN a changé. Relisez la valeur.	数控系统型号已更改。请重新读取。
+Сеанс GSKRM завершён	GSKRM session ended	GSKRM-Sitzung beendet	Sesión GSKRM finalizada	Session GSKRM terminée	GSKRM 会话已结束
+Отправка запроса	Sending request	Anfrage senden	Envío de solicitud	Envoi de la requête	发送请求
+Чтение заголовка ответа	Reading response header	Antwortkopf lesen	Lectura de la cabecera de respuesta	Lecture de l’en-tête de réponse	读取响应头
+Чтение ответа	Reading response	Antwort lesen	Lectura de la respuesta	Lecture de la réponse	读取响应
+Неполный ответ GSKRM	Incomplete GSKRM response	Unvollständige GSKRM-Antwort	Respuesta de GSKRM incompleta	Réponse GSKRM incomplète	GSKRM 响应不完整
+Подключение по TCP	TCP connection	TCP-Verbindung	Conexión TCP	Connexion TCP	TCP 连接
+1 с	1 s	1 s	1 s	1 s	1 秒
+100 мс	100 ms	100 ms	100 ms	100 ms	100 毫秒
+мс	ms	ms	ms	ms	毫秒

@@ -54,9 +54,13 @@ class Cnc:
                 if op == 63:
                     assert p[4:] == bytes([3, 0, 1, 0, 0])
                     r += p[4:]
+                elif op == 5:
+                    name = p[6:].split(b'\0')[0].decode('ascii')
+                    del self.files[name]
+                    r += p[4:6]
                 elif op == 6:
                     name = p[6:].split(b'\0')[0].decode('ascii')
-                    if name not in self.files:
+                    if name not in self.files or self.faults.get('deny_stat'):
                         r[3] |= 64
                         r += struct.pack('<H', self.faults.get('stat_error', 0x8016))
                     else:
@@ -70,9 +74,9 @@ class Cnc:
                     r += struct.pack('<H', mode)
                     if op == 1:
                         r += b'\0\0'
-                    if self.faults.get('open_error'):
+                    if (self.faults.get('open_error') and (mode == 0x1a or not self.faults.get('allow_read')) and name != self.faults.get('allow_open')) or name == self.faults.get('deny_directory'):
                         r[3] |= 64
-                        r += struct.pack('<H', 0x8006)
+                        r += struct.pack('<H', self.faults.get('open_code', 0x8006))
                     else:
                         handle = self.next_handle
                         self.next_handle += 1
@@ -108,7 +112,7 @@ class Cnc:
                             # Captured CNC EOF has stale count/offset. Deliberately reproduce it.
                             r += struct.pack('<HHIH', handle, count, 0x3d3d28, 0x8011)
                         else:
-                            if self.faults.get('corrupt'):
+                            if self.faults.get('corrupt') and name != self.faults.get('allow_open'):
                                 data = bytes([data[0] ^ 1]) + data[1:]
                             r += struct.pack('<HHI', handle, len(data), offset) + data
                             if self.faults.get('truncate_read'):
@@ -122,7 +126,7 @@ class Cnc:
                 elif op == 10:
                     handle, count = struct.unpack_from('<HH', p, 4)
                     assert handle in self.handles and count == 1024
-                    names = sorted(self.files)[self.cursor:self.cursor+15]
+                    names = sorted(f for f in self.files if f.rsplit('/',1)[0] == self.handles[handle])[self.cursor:self.cursor+15]
                     self.cursor += len(names)
                     records = bytearray()
                     for path in names:

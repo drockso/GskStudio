@@ -63,15 +63,41 @@ mod tests {
                 local: file.clone(),
                 replace: true,
             };
-            let Outcome::Uploaded(_, p, hash) = job.execute().unwrap() else {
+            let mut meter = crate::Meter::default();
+            let Outcome::Uploaded(_, p, hash) = job.execute_checked(None, &mut meter).unwrap()
+            else {
                 panic!()
             };
+            assert_eq!(meter.state.fraction(), 1.);
+            assert_eq!(meter.state.phase, crate::Phase::Verify);
+            assert_eq!(meter.state.total, 2 * fs::metadata(&file).unwrap().len());
             assert_eq!(p, file);
             hash
         };
-        fs::write(&file, b"O1245\nM30").unwrap();
+        fs::write(
+            &file,
+            format!("O1245\n{}M30", "G01 X10 Y20 F300\n".repeat(215)),
+        )
+        .unwrap();
         assert_eq!(inspect(&file, None, None, false).changed, None);
         let hash = upload();
+        let mut cfg = gsk::client::Config::new(std::net::Ipv4Addr::LOCALHOST);
+        cfg.port = std::env::var("GSK_TEST_PORT").unwrap().parse().unwrap();
+        let download = dir.path().join("download.CNC");
+        let mut meter = crate::Meter::default();
+        Job {
+            config: cfg,
+            remote: "/user/NCPROG/O1245.CNC".into(),
+            action: Action::Receive,
+            local: download.clone(),
+            replace: false,
+        }
+        .execute_checked(None, &mut meter)
+        .unwrap();
+        assert_eq!(meter.state.phase, crate::Phase::Download);
+        assert_eq!(meter.state.fraction(), 1.);
+        assert_eq!(meter.state.done, fs::metadata(&download).unwrap().len());
+        assert_eq!(fs::read(download).unwrap(), fs::read(&file).unwrap());
         let original = inspect(&file, None, Some(&hash), true);
         assert_eq!(original.changed, Some(false));
         assert_eq!(original.date.len(), 20);
@@ -88,7 +114,11 @@ mod tests {
             inspect(&file, Some(&modified), Some(&hash), false).changed,
             Some(true)
         );
-        fs::write(&file, b"O1245\nM30").unwrap();
+        fs::write(
+            &file,
+            format!("O1245\n{}M30", "G01 X10 Y20 F300\n".repeat(215)),
+        )
+        .unwrap();
         assert_eq!(
             inspect(&file, Some(&modified), Some(&hash), false).changed,
             Some(false)

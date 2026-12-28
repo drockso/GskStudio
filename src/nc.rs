@@ -13,19 +13,32 @@ pub const PAGE: usize = 40;
 
 #[derive(Debug, Clone)]
 pub enum Event {
+    Guide(bool),
+    GuideModel(bool),
+    GuideQuery(String),
+    GuidePage(usize),
     Capture,
     Open,
+    OpenPath(PathBuf),
     Folder,
     Select(String),
     Kind(usize),
     Compare(Option<String>),
     Query(String),
     Raw(bool),
+    Nonzero(bool),
+    Group(usize),
+    Labelled(bool),
     Page(usize),
     Done(Result<String, String>),
 }
 #[derive(Default)]
 pub struct Data {
+    pub guide: bool,
+    pub guide_mdi: bool,
+    overrides: BTreeMap<String, String>,
+    pub guide_query: String,
+    pub guide_page: usize,
     profile: Model,
     pub history: Vec<String>,
     pub selected: Option<String>,
@@ -34,6 +47,9 @@ pub struct Data {
     pub query: String,
     pub page: usize,
     pub raw: bool,
+    pub nonzero: bool,
+    pub group: usize,
+    pub labelled: bool,
     pub local: Option<PathBuf>,
     pub current: Vec<u8>,
     pub previous: Vec<u8>,
@@ -42,6 +58,8 @@ pub struct Data {
     pub warning: String,
     pub availability: [bool; 4],
 }
+pub const GROUPS: [&str; 7] = ["", "AW", "AB", "W", "B", "SW", "SB"];
+#[derive(Clone)]
 pub struct Entry {
     pub id: String,
     pub label: String,
@@ -50,7 +68,7 @@ pub struct Entry {
 }
 type Values = BTreeMap<String, (String, String)>;
 
-fn root(net: &[String; 3], profile: Model) -> Result<PathBuf, String> {
+pub(crate) fn root(net: &[String; 3], profile: Model) -> Result<PathBuf, String> {
     profile.check_network()?;
     let cfg = config(net)?;
     let dir = library::save_path()
@@ -64,13 +82,7 @@ fn root(net: &[String; 3], profile: Model) -> Result<PathBuf, String> {
     })
 }
 fn error(e: gsk::Error) -> String {
-    match e {
-        gsk::Error::Cancelled => tr("Операция отменена").into(),
-        gsk::Error::Timeout { .. } => {
-            tr("Станок не ответил вовремя. Проверьте адрес, порт и подключение к сети.").into()
-        }
-        _ => e.to_string(),
-    }
+    transfer::read_error(DIR_NC, e)
 }
 #[derive(Default)]
 struct Buffer(Vec<u8>);
@@ -86,11 +98,22 @@ impl Write for Buffer {
         Ok(())
     }
 }
-fn capture(cfg: Config, dir: &Path, profile: Model) -> Result<String, String> {
+fn capture(cfg: Config, dir: &Path, profile: Model, mut meter: Meter) -> Result<String, String> {
     profile.check_network()?;
     let cancel = cfg.cancelled.clone();
     let mut client = Client::connect(cfg).map_err(error)?;
     let listing = client.list(DIR_NC).map_err(error)?;
+    meter.state.total = listing
+        .iter()
+        .filter(|f| {
+            !f.is_directory()
+                && profile
+                    .files()
+                    .iter()
+                    .any(|n| f.name.eq_ignore_ascii_case(n))
+        })
+        .map(|f| u64::from(f.size))
+        .sum();
     let mut files = Vec::new();
     for &name in profile.files() {
         let Some(f) = listing
@@ -102,9 +125,10 @@ fn capture(cfg: Config, dir: &Path, profile: Model) -> Result<String, String> {
         if cancel.load(Ordering::Relaxed) {
             return Err(tr("Операция отменена").into());
         }
+        meter.begin(Phase::Download, f.size);
         let mut bytes = Buffer::default();
         let size = client
-            .receive(&format!("{DIR_NC}/{}", f.name), &mut bytes)
+            .receive(&format!("{DIR_NC}/{}", f.name), &mut meter.wrap(&mut bytes))
             .map_err(|e| format!("{name} · {}", error(e)))?;
         if size == 0 || size != f.size || size as usize != bytes.0.len() {
             return Err(format!(
@@ -151,7 +175,9 @@ fn read(path: &Path) -> Result<Vec<u8>, String> {
 // Values are unscaled controller integers, never inferred engineering units.
 fn params(b: &[u8]) -> Result<Values, &'static str> {
     if b.len() != 25048
-        || !b.starts_with(b"PRMV\x01\0\x04\0\x30\0\0\0\x06\0\x03\0\x10\x27")
+        || !b.starts_with(b"PRMV\x01\0")
+        || !matches!(b[6], 4 | 6)
+        || !b[7..].starts_with(b"\0\x30\0\0\0\x06\0\x03\0\x10\x27")
         || b[18..30] != [244, 1].repeat(6)
     {
         return Err(tr("Неизвестный формат"));
@@ -159,6 +185,35 @@ fn params(b: &[u8]) -> Result<Values, &'static str> {
     let body = &b[48..];
     if crc32fast::hash(body).to_le_bytes() != b[44..48] {
         return Err(tr("Ошибка CRC32"));
+    }
+    if b[6] == 6 {
+        // Type 6 uses a different parameter dictionary. Never reuse type 4 IDs.
+        let mut out = Values::new();
+        let labels = mdi_labels();
+        for (bank, base, count, size, title) in [
+            ("B", 0, 1, 1, tr("Биты")),
+            ("W", 500, 1, 4, tr("Числа")),
+            ("AB", 2500, 6, 1, tr("Оси")),
+            ("AW", 5500, 6, 4, tr("Оси")),
+            ("SB", 17500, 3, 1, tr("Шпиндели")),
+            ("SW", 19000, 3, 4, tr("Шпиндели")),
+        ] {
+            for slot in 0..500 {
+                let mut values = Vec::new();
+                for j in 0..count {
+                    let i = base + (slot * count + j) * size;
+                    values.push(if size == 1 {
+                        format!("{:08b}", body[i])
+                    } else {
+                        int(body, i).to_string()
+                    });
+                }
+                let id = format!("{bank}{slot:03}");
+                let label = labels.get(&id).cloned().unwrap_or_else(|| title.to_owned());
+                out.insert(id, (label, values.join("  ")));
+            }
+        }
+        return Ok(out);
     }
     let word = |i| i32::from_le_bytes(body[i..i + 4].try_into().unwrap());
     let mut out = Values::new();
@@ -278,9 +333,61 @@ fn corrections(kind: usize, b: &[u8]) -> Option<Values> {
     }
     (!values.is_empty()).then_some(values)
 }
+fn int(b: &[u8], i: usize) -> i32 {
+    i32::from_le_bytes(b[i..i + 4].try_into().unwrap())
+}
+fn table(b: &[u8], tool: bool) -> Result<Values, &'static str> {
+    let (header, stride) = if tool { (28, 16) } else { (24, 4) };
+    let prefix: &[u8] = if tool {
+        b"TSET\0\0\x02\0\x1c\0\0\0M\x02"
+    } else {
+        b"WRM1\0\0\x01\0\x18\0\0\0T\x01"
+    };
+    if b.len() < header || !b.starts_with(prefix) {
+        return Err(tr("Неизвестный формат"));
+    }
+    let n = u16::from_le_bytes([b[14], b[15]]) as usize;
+    if n == 0 || n > 10000 || b.len() != header + n * stride {
+        return Err(tr("Неизвестный формат"));
+    }
+    let data = &b[header..];
+    if crc32fast::hash(data).to_le_bytes() != b[header - 4..header] {
+        return Err(tr("Ошибка CRC32"));
+    }
+    let mut out = Values::new();
+    if tool {
+        let scale = int(b, 16);
+        let digits = match scale {
+            100 => 2,
+            1000 => 3,
+            10000 => 4,
+            100000 => 5,
+            1000000 => 6,
+            _ => return Err(tr("Неизвестный формат")),
+        };
+        for i in 0..n {
+            // NcData displays H,D pairs in separate offset and wear planes.
+            let cells = [i * 8, i * 8 + 4, (n + i) * 8, (n + i) * 8 + 4]
+                .map(|p| format!("{:.*}", digits, int(data, p) as f64 / scale as f64));
+            out.insert(format!("T{:03}", i + 1), (String::new(), cells.join("\t")));
+        }
+    } else {
+        for i in 0..n {
+            out.insert(
+                format!("{i:04}"),
+                (String::new(), int(data, i * 4).to_string()),
+            );
+        }
+    }
+    Ok(out)
+}
+
 fn decode(kind: usize, b: &[u8]) -> Result<Values, &'static str> {
     match kind {
         0 => params(b),
+        1 if b.starts_with(b"TSET") => table(b, true),
+        2 if b.starts_with(b"WRM1") => table(b, false),
+        3 if b.len() == 4000 && b.iter().all(|&x| x == 0) => Ok(Values::new()),
         1 | 2 => corrections(kind, b).ok_or(tr("Неизвестный формат")),
         3 => macros(b).ok_or(tr("Неизвестный формат")),
         _ => Err(tr("Неизвестный формат")),
@@ -342,7 +449,12 @@ impl Data {
         }
         Ok(())
     }
+    pub fn mdi(&self) -> bool {
+        self.current.starts_with(b"PRMV\x01\0\x06\0")
+    }
     fn load(&mut self, net: &[String; 3], first: bool) -> Result<(), String> {
+        self.guide = false;
+        self.overrides.clear();
         self.offsets.clear();
         self.current.clear();
         self.previous.clear();
@@ -351,6 +463,9 @@ impl Data {
         self.page = 0;
         self.query.clear();
         self.raw = false;
+        self.nonzero = false;
+        self.group = 0;
+        self.labelled = false;
         if let Some(path) = &self.local {
             self.availability = std::array::from_fn(|i| i == self.kind);
             self.current = read(path)?;
@@ -369,6 +484,10 @@ impl Data {
                 return Ok(());
             }
             self.current = read(&dir.join(self.profile.files()[self.kind]))?;
+            if self.mdi() {
+                self.overrides =
+                    read_labels(&root(net, self.profile)?).map_err(|e| e.to_string())?;
+            }
         }
         if let Some(stamp) = &self.compare {
             let p = root(net, self.profile)?
@@ -380,6 +499,13 @@ impl Data {
             self.previous = read(&p)?;
         }
         self.build();
+        self.nonzero = self.current.starts_with(b"PRMV\x01\0\x06\0")
+            || self.current.starts_with(b"WRM1")
+            || self.current.starts_with(b"TSET");
+        self.nonzero &= self.rows.iter().any(|e| {
+            e.value
+                .contains(['1', '2', '3', '4', '5', '6', '7', '8', '9'])
+        });
         Ok(())
     }
     fn build(&mut self) {
@@ -401,6 +527,13 @@ impl Data {
             });
             match decoded {
                 Ok((mut now, mut old)) => {
+                    if comparing
+                        && self.current.starts_with(b"PRMV")
+                        && self.current[6] != self.previous[6]
+                    {
+                        self.warning = tr("Разные типы параметров. Сравнение недоступно.").into();
+                        return;
+                    }
                     let keys = now
                         .keys()
                         .chain(old.keys())
@@ -414,6 +547,12 @@ impl Data {
                         }
                         if label.is_empty() {
                             label = prev_label
+                        }
+                        if self.mdi()
+                            && let Some(number) = self.overrides.get(&id)
+                            && let Some(n) = mdi_notes().find(|n| n.number == number)
+                        {
+                            label = mdi_label(&n, false);
                         }
                         self.rows.push(Entry {
                             id,
@@ -455,7 +594,22 @@ impl Data {
         let q = self.query.trim().to_lowercase();
         let mut count = 0;
         let mut page = Vec::new();
-        let mut add = |entry: Entry| {
+        let mut add = |entry: &Entry| {
+            if (self.labelled && !entry.label.contains('№'))
+                || !entry.id.starts_with(GROUPS[self.group])
+            {
+                return;
+            }
+            if self.nonzero
+                && !self.raw
+                && self.previous.is_empty()
+                && entry
+                    .value
+                    .split_whitespace()
+                    .all(|v| v.parse::<f64>() == Ok(0.))
+            {
+                return;
+            }
             if !q.is_empty()
                 && !format!("{} {} {} {}", entry.id, entry.label, entry.value, entry.old)
                     .to_lowercase()
@@ -464,7 +618,7 @@ impl Data {
                 return;
             }
             if count / PAGE == self.page {
-                page.push(entry)
+                page.push(entry.clone())
             }
             count += 1;
         };
@@ -484,12 +638,7 @@ impl Data {
             return (self.offsets.len(), entries);
         } else {
             for e in &self.rows {
-                add(Entry {
-                    id: e.id.clone(),
-                    label: e.label.clone(),
-                    value: e.value.clone(),
-                    old: e.old.clone(),
-                })
+                add(e);
             }
         }
         (count, page)
@@ -512,11 +661,17 @@ impl Studio {
                     tr("Снимок данных ЧПУ").into(),
                 ));
                 self.cancelling = false;
-                return Task::perform(async move { capture(cfg, &dir, profile) }, |r| {
-                    Msg::Nc(Event::Done(r))
-                });
+                let (meter, updates) = Meter::start(cfg.cancelled.clone());
+                self.progress = Some(Progress::default());
+                return Task::batch([
+                    updates,
+                    progress::worker(move || {
+                        Msg::Nc(Event::Done(capture(cfg, &dir, profile, meter)))
+                    }),
+                ]);
             }
             Event::Done(result) => {
+                self.progress = None;
                 self.busy = None;
                 self.cancelling = false;
                 let title = tr("Снимок данных ЧПУ").to_owned();
@@ -551,6 +706,23 @@ impl Studio {
         }
         let result = (|| -> Result<(), String> {
             match event {
+                Event::GuideModel(mdi) => {
+                    d.guide_mdi = mdi;
+                    d.guide_query.clear();
+                    d.guide_page = 0;
+                }
+                Event::Guide(v) => {
+                    d.guide_mdi = d.mdi()
+                        || (!d.current.starts_with(b"PRMV") && self.lib.model == Model::Mdi);
+                    d.guide = v;
+                    d.guide_page = 0;
+                    d.guide_query.clear();
+                }
+                Event::GuideQuery(q) => {
+                    d.guide_query = q;
+                    d.guide_page = 0;
+                }
+                Event::GuidePage(p) => d.guide_page = p,
                 Event::Folder => {
                     let mut dir = root(net, profile)?;
                     if let Some(name) = &d.selected {
@@ -562,12 +734,12 @@ impl Studio {
                         .spawn()
                         .map_err(|e| e.to_string())?;
                 }
-                Event::Open => {
-                    let Some(path) = rfd::FileDialog::new()
-                        .add_filter("GSK", &["par", "cmp", "wmp", "mco", "tmpl"])
-                        .pick_file()
-                    else {
-                        return Ok(());
+                e @ (Event::Open | Event::OpenPath(_)) => {
+                    let path=if let Event::OpenPath(path)=e {path} else {
+                        let Some(path)=rfd::FileDialog::new()
+                            .add_filter("GSK", &["par", "cmp", "wmp", "mco", "tmpl"])
+                            .pick_file() else { return Ok(()); };
+                        path
                     };
                     let ext = path
                         .extension()
@@ -617,6 +789,18 @@ impl Studio {
                     d.page = 0;
                     d.index_hex()
                 }
+                Event::Labelled(v) => {
+                    d.labelled = v;
+                    d.page = 0;
+                }
+                Event::Group(g) => {
+                    d.group = g;
+                    d.page = 0;
+                }
+                Event::Nonzero(v) => {
+                    d.nonzero = v;
+                    d.page = 0;
+                }
                 Event::Page(p) => d.page = p,
                 Event::Raw(raw) => {
                     d.raw = raw;
@@ -628,117 +812,290 @@ impl Studio {
             Ok(())
         })();
         if let Err(e) = result {
-            return self.fail(tr("Данные ЧПУ"), e);
+            return self.fail(tr("Параметры ЧПУ"), e);
         }
         scroll("nc-table", 0.)
     }
 }
 
-fn description(id: usize, code: String) -> String {
-    let (ru, en) = match id {
-        15 => ("Множитель команды", "Command multiplier"),
-        16 => ("Делитель команды", "Command divisor"),
-        21 => ("Напряжение шпинделя", "Spindle voltage"),
-        22 => (
-            "Максимальная скорость быстрого хода",
-            "Rapid traverse limit",
-        ),
-        23 => (
-            "Постоянная времени быстрого хода",
-            "Rapid traverse time constant",
-        ),
-        24 => ("Начальная рабочая подача", "Initial cutting feed"),
-        25 => ("Подача холостого прогона", "Dry run feed"),
-        27 => ("Предельная рабочая подача", "Cutting feed limit"),
-        28 => ("Начальная подача резьбонарезания", "Initial threading feed"),
-        29 => ("Разгон и торможение", "Acceleration and deceleration"),
-        30 => ("Начальная скорость подачи", "Initial feed speed"),
-        32 => ("Скорость позиционирования", "Positioning speed"),
-        33 => ("Медленный выход в ноль", "Low reference return speed"),
-        34 => ("Компенсация люфта", "Backlash compensation"),
-        36 => (
-            "Компенсация напряжения шпинделя",
-            "Spindle voltage compensation",
-        ),
-        37..=40 => (
-            "Предельные обороты шпинделя по диапазону",
-            "Spindle speed limit by gear",
-        ),
-        41 => ("Начальная ручная подача", "Initial jog feed"),
-        42 => ("Постоянная времени ручной подачи", "Jog time constant"),
-        43 => ("Шаг нумерации кадров", "Sequence number increment"),
-        44 => ("Скорость последовательного порта", "Serial baud rate"),
-        45 => ("Верхний предел координаты", "Upper coordinate limit"),
-        46 => ("Нижний предел координаты", "Lower coordinate limit"),
-        47 => ("Предел скорости маховика", "Handwheel speed limit"),
-        48 => ("Подача винтовой интерполяции", "Helical interpolation feed"),
-        49 => ("Отвод инструмента", "Tool retraction"),
-        50..=51 => ("Параметр постоянного цикла", "Canned cycle setting"),
-        52 => (
-            "Ориентация шпинделя G76 / G87",
-            "Spindle orientation G76 / G87",
-        ),
-        60..=65 => (
-            "Скорость двигателя и переключение диапазонов",
-            "Motor speed and gear selection",
-        ),
-        70 => ("Импульсы энкодера шпинделя", "Spindle encoder pulses"),
-        71 => ("Длительность сигнала сброса", "Reset signal duration"),
-        72 => ("Задержка сигнала SAR", "SAR delay"),
-        83 => ("Начальный номер инструмента", "Initial tool number"),
-        84 => ("Максимальный номер инструмента", "Maximum tool number"),
-        90..=93 => ("Масштабирование", "Scaling"),
-        96 => (
-            "Первая точка компенсации шага",
-            "First pitch compensation point",
-        ),
-        97 => (
-            "Последняя точка компенсации шага",
-            "Last pitch compensation point",
-        ),
-        98 => (
-            "Опорная точка компенсации шага",
-            "Pitch compensation origin",
-        ),
-        99 => ("Интервал компенсации шага", "Pitch compensation interval"),
-        106 => ("Допуск скорости шпинделя", "Spindle speed tolerance"),
-        110..=111 => ("Передаточное отношение энкодера", "Encoder gearing"),
-        113 => (
-            "Скорость возврата в референтную точку",
-            "Reference return speed",
-        ),
-        114 => ("Смещение машинного нуля", "Machine zero offset"),
-        115 => ("Задержка переключения диапазона", "Gear shift delay"),
-        120..=123 => ("Координата референтной точки", "Reference point coordinate"),
-        150..=152 => ("Вызов подпрограмм через M-коды", "M-code subprograms"),
-        154..=155 => ("Допуск коррекции радиуса", "Radius compensation tolerance"),
-        160..=161 | 165..=170 => ("Жёсткое резьбонарезание", "Rigid tapping"),
-        162..=163 => (
-            "Разгон и торможение оси Cs",
-            "Cs axis acceleration and deceleration",
-        ),
-        179 => ("Угол поворота", "Rotation angle"),
-        216 => ("Приращение за оборот", "Increment per revolution"),
-        219 => ("Группа сигналов оси ПЛК", "PLC axis signal group"),
-        224 => ("Число осей", "Axis count"),
-        225 => ("Коды имён осей", "Axis name codes"),
-        226 => ("Номер сервооси", "Servo axis number"),
-        230 => ("Атрибут оси", "Axis attribute"),
-        _ => return code,
-    };
-    format!(
-        "{} · {code}",
-        if Language::active() == Language::Russian {
-            ru
-        } else {
-            en
+// The supplied 980MDc dictionary describes PRMV 1/4 only. Never index
+// the independent type 6 banks by a panel parameter number.
+pub struct Note {
+    pub address: &'static str,
+    pub number: &'static str,
+    pub bit: Option<usize>,
+    pub code: &'static str,
+    pub text: &'static str,
+}
+pub fn notes() -> impl Iterator<Item = Note> {
+    let lang = Language::active();
+    include_str!("980mdc.tsv").lines().map(move |line| {
+        let mut f = line.split('\t');
+        let number = f.next().unwrap();
+        let bit = f.next().unwrap().parse().ok();
+        let code = f.next().unwrap();
+        let text = f.nth(lang as usize).unwrap();
+        Note {
+            address: "",
+            number,
+            bit,
+            code,
+            text,
         }
-    )
+    })
 }
 
+pub fn mdi_notes() -> impl Iterator<Item = Note> {
+    let lang = Language::active();
+    include_str!("980mdi.tsv").lines().map(move |line| {
+        let mut f = line.split('\t');
+        let number = f.next().unwrap();
+        let address = f.next().unwrap();
+        let code = f.next().unwrap();
+        let text = f.nth(lang as usize).unwrap();
+        Note {
+            number,
+            address,
+            code,
+            text,
+            bit: None,
+        }
+    })
+}
+fn mdi_label(n: &Note, estimated: bool) -> String {
+    let mark = if estimated { "≈ " } else { "" };
+    let code = if n.code == "-" {
+        String::new()
+    } else {
+        format!(" · {}", n.code)
+    };
+    format!("{mark}№{}{code}   {}", n.number, n.text)
+}
+fn mdi_labels() -> BTreeMap<String, String> {
+    // Manual numbers are documented, PRMV offsets are inferred. Never use these
+    // display hints to modify data or translate addresses during transfer.
+    mdi_notes()
+        .filter(|n| n.address != "-")
+        .map(|n| (n.address.to_owned(), mdi_label(&n, true)))
+        .collect()
+}
+const LABEL_FILE: &str = "labels-prmv-1-6.json";
+fn read_labels(dir: &Path) -> io::Result<BTreeMap<String, String>> {
+    match fs::read(dir.join(LABEL_FILE)) {
+        Ok(b) => serde_json::from_slice(&b).map_err(io::Error::other),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(BTreeMap::new()),
+        Err(e) => Err(e),
+    }
+}
+fn description(id: usize, code: String) -> String {
+    let number = format!("{id:03}");
+    let mut lines = Vec::new();
+    for n in notes().filter(|n| n.number == number) {
+        if let Some(bit) = n.bit {
+            lines.push(format!("b{bit}  ·  {}   {}", n.code, n.text));
+        } else {
+            return format!("{}  ·  {}", n.code, n.text);
+        }
+    }
+    if lines.is_empty() {
+        code
+    } else {
+        lines.join("\n")
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ncdata_hint_is_specific() {
+        let denied = || gsk::Error::Remote {
+            operation: 6,
+            code: 0x801A,
+        };
+        assert!(transfer::read_error("/user/NCDATA/PARAM.PAR", denied()).contains("EDIT"));
+        assert!(!transfer::read_error("/user/NCPROG/O1.CNC", denied()).contains("EDIT"));
+        assert!(
+            !transfer::read_error(
+                DIR_NC,
+                gsk::Error::Remote {
+                    operation: 6,
+                    code: 0x8018
+                }
+            )
+            .contains("EDIT")
+        );
+    }
+    #[test]
+    fn tables_and_reset() {
+        let mut b = b"TSET\0\0\x02\0\x1c\0\0\0M\x02\x02\0\x10\x27\0\0".to_vec();
+        b.resize(60, 0);
+        b[28..32].copy_from_slice(&(-12345i32).to_le_bytes());
+        b[56..60].copy_from_slice(&(-980i32).to_le_bytes());
+        let crc = crc32fast::hash(&b[28..]);
+        b[24..28].copy_from_slice(&crc.to_le_bytes());
+        let t = decode(1, &b).unwrap();
+        assert_eq!(t["T001"].1, "-1.2345\t0.0000\t0.0000\t0.0000");
+        assert_eq!(t["T002"].1, "0.0000\t0.0000\t0.0000\t-0.0980");
+        for end in 0..b.len() {
+            assert!(decode(1, &b[..end]).is_err());
+        }
+        let old = b.clone();
+        b[56..60].fill(0);
+        assert!(decode(1, &b).is_err());
+        let crc = crc32fast::hash(&b[28..]);
+        b[24..28].copy_from_slice(&crc.to_le_bytes());
+        let mut d = Data {
+            kind: 1,
+            current: b,
+            previous: old,
+            nonzero: true,
+            ..Default::default()
+        };
+        d.build();
+        assert_eq!(d.filtered().1[0].id, "T002");
+        let mut pitch = b"WRM1\0\0\x01\0\x18\0\0\0T\x01\x01\0".to_vec();
+        pitch.resize(24, 0);
+        pitch.extend((-7i32).to_le_bytes());
+        let crc = crc32fast::hash(&pitch[24..]);
+        pitch[20..24].copy_from_slice(&crc.to_le_bytes());
+        assert_eq!(decode(2, &pitch).unwrap()["0000"].1, "-7");
+        pitch[24] = 0;
+        assert!(decode(2, &pitch).is_err());
+    }
+    #[test]
+    fn local_snapshot_tables() {
+        let Some(root) = std::env::var_os("GSK_TEST_SNAPSHOTS") else {
+            return;
+        };
+        let mut checked = 0;
+        for dir in fs::read_dir(root).unwrap().flatten() {
+            if !dir.path().is_dir() {
+                continue;
+            }
+            for (kind, name) in Model::Mdc.files().iter().enumerate() {
+                let file = dir.path().join(name);
+                if !file.is_file() {
+                    continue;
+                }
+                let mut d = Data::new(Model::Mdc);
+                d.kind = kind;
+                d.local = Some(file);
+                d.load(&Default::default(), false).unwrap();
+                assert!(!d.raw, "{name} {}", d.warning);
+                eprintln!("{name} {} rows, {} visible", d.rows.len(), d.filtered().0);
+                if kind == 0 && d.current[6] == 6 {
+                    assert_eq!(d.rows.len(), 3000);
+                    assert!(
+                        d.rows
+                            .iter()
+                            .any(|e| e.id == "AW038" && e.label.contains("AX_NAMEx"))
+                    );
+                    assert!(d.rows.iter().any(|e| e.id == "B002"
+                        && e.label.contains("≈ №0003")
+                        && e.label.contains("PCOMP")));
+                    eprintln!(
+                        "{} nonzero labelled",
+                        d.rows
+                            .iter()
+                            .filter(|e| e.label.starts_with('≈')
+                                && e.value.bytes().any(|b| matches!(b, b'1'..=b'9')))
+                            .count()
+                    );
+                    d.nonzero = false;
+                    d.query = "pecmin".into();
+                    assert_eq!(d.filtered().1[0].id, "AW052");
+                    d.query.clear();
+                }
+                checked += 1;
+            }
+        }
+        assert!(checked > 0);
+        eprintln!("checked {checked} files");
+    }
+
+    #[test]
+    fn mdi_dictionary_and_local_labels() {
+        let mut numbers = std::collections::BTreeSet::new();
+        let mut addresses = std::collections::BTreeSet::new();
+        for n in mdi_notes() {
+            assert!(numbers.insert(n.number));
+            assert!(n.number.len() == 4 && n.number.parse::<usize>().is_ok());
+            if n.address != "-" {
+                assert!(addresses.insert(n.address));
+            }
+            assert!(!n.text.is_empty());
+        }
+        assert_eq!(numbers.len(), 159);
+        assert_eq!(addresses.len(), 44);
+        let mut b = vec![0; 25048];
+        b[..18].copy_from_slice(b"PRMV\x01\0\x06\0\x30\0\0\0\x06\0\x03\0\x10\x27");
+        b[18..30].copy_from_slice(&[244, 1].repeat(6));
+        let crc = crc32fast::hash(&b[48..]);
+        b[44..48].copy_from_slice(&crc.to_le_bytes());
+        let mut d = Data {
+            current: b.clone(),
+            ..Data::new(Model::Mdc)
+        };
+        d.build();
+        let get = |d: &Data, id: &str| d.rows.iter().find(|e| e.id == id).unwrap().label.clone();
+        for (id, num) in [
+            ("AW011", "0045"),
+            ("W004", "0029"),
+            ("AW039", "1022"),
+            ("AW057", "0044"),
+        ] {
+            assert!(get(&d, id).starts_with(&format!("≈ №{num}")));
+        }
+        d.labelled = true;
+        assert_eq!(d.filtered().0, 44);
+        d.query = "№0045".into();
+        assert_eq!(d.filtered().1[0].id, "AW011");
+        d.query.clear();
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join(LABEL_FILE), r#"{"AW011":"0045"}"#).unwrap();
+        d.overrides = read_labels(dir.path()).unwrap();
+        d.build();
+        assert!(get(&d, "AW011").starts_with("№0045"));
+        assert_eq!(d.current, b);
+        d.overrides.clear();
+        d.build();
+        assert!(get(&d, "AW011").starts_with("≈ №0045"));
+        assert_eq!(read_labels(dir.path()).unwrap()["AW011"], "0045");
+    }
+    #[test]
+    fn parameter_dictionary() {
+        let mut seen = std::collections::BTreeSet::new();
+        for n in notes() {
+            assert!(seen.insert((n.number, n.bit)));
+            assert!(!n.code.is_empty() && !n.text.is_empty());
+            assert!(n.bit.is_none_or(|b| b < 8));
+        }
+        assert_eq!(seen.len(), 223);
+        for line in include_str!("980mdc.map").lines().filter(|l| !l.is_empty()) {
+            let mut f = line.split_whitespace();
+            let id = f.next().unwrap().parse::<usize>().unwrap();
+            let key = format!("{id:03}");
+            let bits = matches!(f.next(), Some("1" | "3"));
+            assert!(
+                notes().any(|n| n.number == key && n.bit.is_some() == bits),
+                "{key}"
+            );
+        }
+        assert!(description(3, String::new()).contains("b5  ·  PCOMP"));
+        assert!(description(164, String::new()).contains("M29RTSPD"));
+        for line in include_str!("980mdc.tsv")
+            .lines()
+            .chain(include_str!("980mdi.tsv").lines())
+        {
+            let fields: Vec<_> = line.split('\t').collect();
+            assert_eq!(fields.len(), 3 + Language::ALL.len());
+            for lang in Language::ALL {
+                let desc = fields[3 + lang as usize];
+                assert!(!desc.trim().is_empty() && !desc.contains("PDF"), "{line}");
+            }
+        }
+    }
     #[test]
     fn template_and_crc() {
         let path = Path::new(r"C:\Program Files (x86)\GSKComm-M\Support\980MDc\param.tmpl");
@@ -803,13 +1160,32 @@ mod tests {
     }
     #[test]
     #[ignore = "run with python test_gui.py"]
+    fn denied_snapshot() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut cfg = Config::new(std::net::Ipv4Addr::LOCALHOST);
+        cfg.port = std::env::var("GSK_DENIED_PORT").unwrap().parse().unwrap();
+        cfg.local_port = 0;
+        let msg = capture(cfg, dir.path(), Model::Mdi, Meter::default()).unwrap_err();
+        assert!(
+            msg.contains("PARAM.PAR")
+                && msg.contains("0x801A")
+                && msg.contains("0x06")
+                && msg.contains("EDIT"),
+            "{msg}"
+        );
+        assert!(msg.contains(tr("ЧПУ запрещает передачу файла в текущем режиме или состоянии. Повторите после завершения обработки.")));
+        assert!(!msg.contains("controller rejected"));
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
+    }
+    #[test]
+    #[ignore = "run with python test_gui.py"]
     fn read_only_snapshot() {
         let dir = tempfile::tempdir().unwrap();
         let mut cfg = Config::new(std::net::Ipv4Addr::LOCALHOST);
         cfg.port = std::env::var("GSK_DATA_PORT").unwrap().parse().unwrap();
         cfg.local_port = 0;
         let files = Model::Mdi.files();
-        let name = capture(cfg, dir.path(), Model::Mdi).unwrap();
+        let name = capture(cfg, dir.path(), Model::Mdi, Meter::default()).unwrap();
         assert!(chrono::NaiveDateTime::parse_from_str(&name, "%Y-%m-%d %H-%M-%S%.3f").is_ok());
         let p = dir.path().join(name);
         assert_eq!(fs::read_dir(&p).unwrap().count(), 3);

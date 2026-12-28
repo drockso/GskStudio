@@ -1,4 +1,10 @@
 use super::*;
+#[path = "editor_view.rs"]
+mod editor_view;
+#[path = "mcp_view.rs"]
+mod mcp_view;
+#[path="changes_view.rs"]
+mod changes_view;
 use iced::{
     Border, Center, Color, Fill, Length, Shadow, Vector, color, font,
     widget::{
@@ -9,22 +15,22 @@ use iced::{
 use std::borrow::Cow;
 
 pub const INK: Color = color!(0x192139);
-pub const SUB: Color = color!(0x5c6881);
-const MUTED: Color = color!(0x78839c);
+pub const SUB: Color = color!(0x34425b);
+const MUTED: Color = color!(0x485671);
 pub const LINE_COLOR: Color = color!(0xebeef5);
 const EDGE: Color = color!(0xdfe3ed);
-pub const PURPLE: Color = color!(0x6454e9);
-pub const VIOLET: Color = color!(0x5143d0);
+pub const PURPLE: Color = color!(0x5746d6);
+pub const VIOLET: Color = color!(0x4433b5);
 pub const TINT: Color = color!(0xf0efff);
 pub const SOFT: Color = color!(0xf6f7fb);
-pub const AMBER: Color = color!(0xb5680b);
-const GREEN: Color = color!(0x077969);
+pub const AMBER: Color = color!(0x814600);
+const GREEN: Color = color!(0x066456);
 const RED: Color = color!(0xbd384c);
 const WHITE: Color = Color::WHITE;
 const NIGHT: Color = color!(0x151b31);
 const NIGHT2: Color = color!(0x222b48);
 const LILAC: Color = color!(0xb7b2ff);
-const DIM: Color = color!(0x98a4c1);
+const DIM: Color = color!(0xb3bfda);
 const PALE: Color = color!(0xd2daee);
 fn ui_font() -> Font {
     if Language::active() == Language::Chinese {
@@ -143,7 +149,7 @@ fn plain(_: &Theme, s: button::Status) -> button::Style {
 fn side_btn(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
     btn(
         if active { PURPLE } else { Color::TRANSPARENT },
-        if active { color!(0x7565f4) } else { NIGHT2 },
+        if active { color!(0x6252dc) } else { NIGHT2 },
         Color::TRANSPARENT,
         WHITE,
         9.,
@@ -213,6 +219,17 @@ fn small<'a>(key: &str, hint: &'a str, msg: Msg, dark: bool) -> El<'a> {
         ))
         .on_press(msg);
     tip(button, hint)
+}
+fn pick_style(
+    theme: &Theme,
+    status: iced::widget::pick_list::Status,
+) -> iced::widget::pick_list::Style {
+    iced::widget::pick_list::Style {
+        text_color: INK,
+        placeholder_color: MUTED,
+        handle_color: SUB,
+        ..iced::widget::pick_list::default(theme, status)
+    }
 }
 fn input_style(_: &Theme, s: text_input::Status) -> text_input::Style {
     text_input::Style {
@@ -309,7 +326,7 @@ impl Studio {
     fn sidebar(&self) -> El<'_> {
         let logo = row![
             svg(art::brand()).width(34).height(36),
-            bold("GSK Studio", 21., WHITE)
+            bold("GSK Studio", if self.sidebar_width()<230.{18.}else{21.}, WHITE)
         ]
         .spacing(11)
         .align_y(Center);
@@ -321,9 +338,14 @@ impl Studio {
         for (page, key, label) in [
             (Page::All, "library", tr("Все файлы")),
             (Page::Stars, "star", tr("Избранное")),
-            (Page::Machine, "machine", tr("Станок")),
-            (Page::Data, "box", tr("Данные ЧПУ")),
+            (Page::Status, "pulse", tr("Статус ЧПУ")),
+            (Page::Panel, "kbd", tr("Панель ЧПУ")),
+            (Page::Machine, "machine", tr("Файлы на станке")),
+            (Page::Data, "box", tr("Параметры ЧПУ")),
+            (Page::Macros, "macro", tr("Макропеременные")),
+            (Page::Changes, "settings", tr("Изменение параметров")),
             (Page::History, "history", tr("Журнал операций")),
+            (Page::Mcp, "mcp", tr("MCP Сервер")),
         ] {
             let on = self.page == page;
             let c = if on { WHITE } else { PALE };
@@ -333,6 +355,9 @@ impl Studio {
             ]
             .spacing(12)
             .align_y(Center);
+            if page == Page::Mcp && self.mcp.active() {
+                item = item.push(space::horizontal()).push(container(space::horizontal()).width(8).height(8).style(fill(color!(0x59e8b6),4.)));
+            }
             if page == Page::Stars && !self.lib.stars.is_empty() {
                 item = item.push(space::horizontal()).push(txt(
                     self.lib.stars.len().to_string(),
@@ -342,11 +367,25 @@ impl Studio {
             }
             nav = nav.push(
                 button(item.width(Fill))
-                    .padding([12, 13])
+                    .padding([if self.height<740.{4}else if self.height<810.{6}else{8}, 11])
                     .style(side_btn(on))
                     .on_press(Msg::Page(page)),
             );
         }
+        nav = nav.push(
+            button(
+                row![
+                    icon("code", 19., LILAC),
+                    bold(tr("Редактор G-кода"), 13., PALE)
+                ]
+                .spacing(12)
+                .align_y(Center)
+                .width(Fill),
+            )
+            .padding([12, 13])
+            .style(side_btn(false))
+            .on_press(Msg::Ed(editor::Event::Show)),
+        );
         let section = row![
             bold(tr("ПРОЕКТЫ"), 11., DIM),
             space::horizontal(),
@@ -456,31 +495,6 @@ impl Studio {
                 .on_press(Msg::Modal(Dialog::Add)),
             );
         }
-        let machine = column![
-            row![
-                bold(tr("Контроллер"), 12., PALE),
-                space::horizontal(),
-                icon("right", 15., DIM)
-            ]
-            .align_y(Center),
-            svg(art::mill())
-                .width(Fill)
-                .height(if self.height < 745. { 62 } else { 88 }),
-            bold(self.lib.model.to_string(), 14., WHITE),
-            txt(self.lib.net[0].as_str(), 12., DIM).font(rows::MONO)
-        ]
-        .spacing(6);
-        let machine_btn = button(machine)
-            .width(Fill)
-            .padding(14)
-            .style(btn(
-                color!(0x202844),
-                color!(0x283252),
-                color!(0x323d5c),
-                WHITE,
-                13.,
-            ))
-            .on_press(Msg::Modal(Dialog::Settings));
         let settings = row![
             button(
                 row![
@@ -509,10 +523,9 @@ impl Studio {
                 line(color!(0x303850)),
                 container(section).padding([0, 9]),
                 list(roots.width(Fill)),
-                machine_btn,
                 settings
             ]
-            .spacing(12),
+            .spacing(if self.height<740.{4}else if self.height<810.{6}else{8}),
         )
         .height(Fill)
         .width(self.sidebar_width())
@@ -522,7 +535,7 @@ impl Studio {
     }
     fn top(&self) -> El<'_> {
         let mut title = row![bold(
-            short(self.title(), if self.width < 1200. { 17 } else { 29 }),
+            short(self.title(), if self.width < 1200. && self.page!=Page::Changes { 17 } else { 29 }),
             25.,
             INK
         )]
@@ -535,7 +548,7 @@ impl Studio {
         } else {
             self.items.len()
         };
-        title = title.push(badge(count.to_string(), VIOLET, color!(0xe9e6ff)));
+        if !matches!(self.page,Page::Macros|Page::Status|Page::Panel|Page::Mcp|Page::Changes) {title = title.push(badge(count.to_string(), VIOLET, color!(0xe9e6ff)));}
         if let Page::Folder(i) = self.page {
             if self.lib.folder(i).is_some_and(|f| f.parent == 0) {
                 title = title.push(action(
@@ -555,6 +568,22 @@ impl Studio {
         }
         title = title.push(space::horizontal());
         match self.page {
+            Page::Mcp => {},
+            Page::Panel => {
+                title=title.push(action(tr("Как включить GSKRM"),"info", self.cnc_panel.guide,Msg::Panel(cnc_panel::Event::Guide)))
+                    .push(small("settings",tr("Настройки"),Msg::Modal(Dialog::Settings),false));
+            }
+            Page::Status => {
+                title = title
+                    .push(action(
+                        tr("Как включить GSKRM"),
+                        "info",
+                        self.dashboard.guide,
+                        Msg::Dashboard(dashboard::Event::Guide),
+                    ))
+                    .push(small("settings", tr("Настройки"), Msg::Modal(Dialog::Settings), false));
+            }
+            Page::Macros | Page::Changes => {title = title.push(small("settings",tr("Настройки"),Msg::Modal(Dialog::Settings),false));}
             Page::Data => {
                 title = title
                     .push(small(
@@ -587,6 +616,7 @@ impl Studio {
             Page::History => {}
             Page::Machine => {
                 title = title
+                    .push(action(tr("Отправить"), "upload", false, Msg::Upload))
                     .push(action(
                         tr("Настроить"),
                         "settings",
@@ -691,7 +721,57 @@ impl Studio {
 
     fn files(&self) -> El<'_> {
         let remote = self.page == Page::Machine;
-        let mut content = column![self.searchbar()];
+        let mut content = Column::new();
+        if remote {
+            let mut folders = Column::new().padding([8, 10]).spacing(3);
+            for dir in MachineDir::ALL {
+                let active = dir == self.machine_dir;
+                let fg = if active { VIOLET } else { INK };
+                let (count, tone) = match self.remote.as_ref().and_then(|c| c.get(&dir)) {
+                    Some(Ok(files)) => (files.len().to_string(), fg),
+                    Some(Err(_)) => ("!".into(), RED),
+                    None => ("—".into(), MUTED),
+                };
+                let mut row = row![
+                    icon(
+                        if dir == MachineDir::Ladder {
+                            "ladder"
+                        } else {
+                            "folder"
+                        },
+                        17.,
+                        fg
+                    ),
+                    bold(dir.title(), 13., fg),
+                    space::horizontal()
+                ]
+                .align_y(Center)
+                .spacing(10);
+                if self.files_width() > 480. {
+                    row = row.push(txt(dir.path(), 12., SUB).font(rows::MONO))
+                }
+                row = row.push(bold(count, 13., tone)).push(icon(
+                    if active { "down" } else { "right" },
+                    14.,
+                    fg,
+                ));
+                folders = folders.push(
+                    button(row)
+                        .width(Fill)
+                        .padding([8, 12])
+                        .style(btn(
+                            if active { TINT } else { WHITE },
+                            TINT,
+                            Color::TRANSPARENT,
+                            fg,
+                            8.,
+                        ))
+                        .on_press(Msg::MachineDir(dir)),
+                );
+            }
+            content = content.push(folders).push(line(LINE_COLOR))
+        }
+        content = content.push(self.searchbar());
         if self.filter != Filter::All {
             let tag = match self.filter {
                 Filter::Cnc => tr("Только CNC"),
@@ -758,29 +838,21 @@ impl Studio {
                 action(tr("Сбросить"), "refresh", false, Msg::Page(self.page)).into(),
             )
         } else if remote {
-            if self.remote.is_none() {
-                empty(
-                    "machine",
-                    tr("Прочитать каталог ЧПУ?"),
-                    tr(
-                        "Будет запрошен список программ из /user/NCPROG. Файлы на станке не изменятся.",
-                    ),
-                    action(tr("Получить список"), "download", true, Msg::Refresh).into(),
-                )
-            } else {
-                empty(
-                    "folder",
-                    tr("Каталог пуст"),
-                    tr("Отправить файл можно из локальной библиотеки."),
-                    action(
-                        tr("Перейти к файлам"),
-                        "folder",
-                        false,
-                        Msg::Page(Page::All),
-                    )
-                    .into(),
-                )
-            }
+            let (title, details) = match self.remote.as_ref().and_then(|c| c.get(&self.machine_dir))
+            {
+                None => (
+                    tr("Прочитать каталоги ЧПУ?"),
+                    tr("Будут загружены списки файлов из трёх каталогов."),
+                ),
+                Some(Err(e)) => (tr("Не удалось обновить каталог"), e.as_str()),
+                Some(Ok(_)) => (tr("Каталог пуст"), self.machine_dir.path()),
+            };
+            empty(
+                "folder",
+                title,
+                details,
+                action(tr("Получить список"), "download", true, Msg::Refresh).into(),
+            )
         } else if self.page == Page::Stars {
             empty(
                 "star",
@@ -836,9 +908,9 @@ impl Studio {
             space::horizontal(),
             txt(
                 if remote {
-                    DIR
+                    self.machine_dir.path()
                 } else {
-                    tr("↑  ↓   Выбор файла")
+                    "Ctrl / Shift  ·  Ctrl + Space"
                 },
                 12.,
                 MUTED
@@ -891,6 +963,13 @@ impl Studio {
             }
             None => center(txt(tr("Чтение файла…"), 13., DIM)).into(),
         };
+        bar = bar.push(tip(
+            button(bold(tr("Изменить"), 12., WHITE))
+                .padding([6, 10])
+                .style(side_btn(true))
+                .on_press(Msg::Ed(editor::Event::Selected)),
+            tr("Редактор G-кода"),
+        ));
         if !large {
             bar = bar.push(small(
                 "expand",
@@ -929,6 +1008,55 @@ impl Studio {
             .into()
     }
     fn inspector(&self) -> El<'_> {
+        if self.selection.paths.len() > 1 {
+            let n = self.selection.paths.len();
+            let files = self
+                .items
+                .iter()
+                .filter(|f| self.selection.paths.contains(&f.path));
+            let bytes = files
+                .clone()
+                .filter_map(|f| f.meta.as_ref())
+                .map(|m| m.bytes)
+                .sum();
+            let mut rows = Column::new().spacing(10);
+            for f in files.take(50) {
+                rows = rows.push(
+                    row![icon("file", 16., PURPLE), txt(short(&f.name, 31), 13., INK)]
+                        .spacing(9)
+                        .align_y(Center),
+                )
+            }
+            if n > 50 {
+                rows = rows.push(txt(format!("+ {}", n - 50), 13., SUB))
+            }
+            return container(
+                column![
+                    row![
+                        tile("check", 38., PURPLE, TINT),
+                        bold(format!("{} · {n}", tr("Выбрано")), 16., INK),
+                        space::horizontal(),
+                        small("x", tr("Снять выделение"), Msg::Escape, false)
+                    ]
+                    .align_y(Center)
+                    .spacing(10),
+                    txt(library::size(bytes), 13., SUB),
+                    line(LINE_COLOR),
+                    list(rows),
+                    pair(tr("Станок"), self.lib.net[0].as_str()),
+                    if self.page==Page::Machine {
+                        wide_action(tr("Удалить со станка"),"trash",false,Msg::AskDelete(None))
+                    } else { wide_action(tr("Отправить на станок"), "send", true, Msg::SendSelected) },
+                    txt(if self.page==Page::Machine {"Del"} else {"Ctrl + Space"}, 12., SUB).align_x(Center).width(Fill)
+                ]
+                .spacing(14),
+            )
+            .height(Fill)
+            .width(self.inspector_width())
+            .padding(18)
+            .style(card)
+            .into();
+        }
         let remote = self.page == Page::Machine;
         let mut body = Column::new().spacing(if self.height < 740. { 10 } else { 16 });
         if let Some(f) = self.selected() {
@@ -954,7 +1082,7 @@ impl Studio {
                     small(
                         "more",
                         tr("Действия с файлом"),
-                        Msg::Modal(Dialog::File),
+                        Msg::Modal(Dialog::File(iced::Point::new(self.width-308.,140.))),
                         false,
                     )
                 }
@@ -963,7 +1091,17 @@ impl Studio {
             .spacing(11);
             body = body.push(header);
             if !remote {
-                body = body.push(self.code(false));
+                let path = std::path::absolute(&f.path).unwrap_or_else(|_| f.path.clone());
+                let label = txt(path.display().to_string(), 13., INK)
+                    .width(Fill)
+                    .wrapping(text::Wrapping::WordOrGlyph);
+                let location = row![
+                    container(scrollable(label).style(scroll_style)).max_height(76).width(Fill),
+                    small("folder", tr("Показать в проводнике"), Msg::Reveal, false)
+                ].spacing(6).align_y(Center);
+                body = body.push(self.code(false)).push(
+                    container(location).width(Fill).padding([6, 10]).style(fill(SOFT, 9.))
+                );
             } else {
                 body = body
                     .push(line(LINE_COLOR))
@@ -1042,7 +1180,10 @@ impl Studio {
                         )
                     ]
                     .spacing(9),
-                )
+                );
+                if remote {
+                    body=body.push(wide_action(tr("Удалить со станка"),"trash",false,Msg::AskDelete(None)));
+                }
             }
         } else if remote {
             body = body
@@ -1051,26 +1192,29 @@ impl Studio {
                 .push(pair(tr("Контроллер"), self.lib.model.to_string()))
                 .push(pair(tr("Адрес ЧПУ"), self.lib.net[0].as_str()))
                 .push(pair(tr("Порт UDP"), self.lib.net[1].as_str()))
-                .push(pair(
-                    tr("Каталог"),
-                    if self.lib.model == Model::Unselected {
-                        "—"
-                    } else {
-                        DIR
-                    },
-                ))
-                .push(space::vertical())
-                .push(txt(
-                    tr("Знаете номер программы? Её можно скачать без загрузки всего каталога."),
-                    13.,
-                    SUB,
-                ))
-                .push(wide_action(
-                    tr("Скачать по имени"),
-                    "download",
+                .push(pair(tr("Каталог"), self.machine_dir.path()))
+                .push(space::vertical());
+            if self.machine_dir == MachineDir::Programs {
+                body = body
+                    .push(txt(
+                        tr("Знаете номер программы? Её можно скачать без загрузки всего каталога."),
+                        13.,
+                        SUB,
+                    ))
+                    .push(wide_action(
+                        tr("Скачать по имени"),
+                        "download",
+                        false,
+                        Msg::Modal(Dialog::Transfer(Action::Receive)),
+                    ))
+            } else {
+                body = body.push(wide_action(
+                    tr("Отправить на станок"),
+                    "upload",
                     false,
-                    Msg::Modal(Dialog::Transfer(Action::Receive)),
+                    Msg::Upload,
                 ))
+            }
         } else {
             body = body.push(center(
                 column![
@@ -1137,9 +1281,19 @@ impl Studio {
             .style(card)
             .into()
     }
-    pub fn view(&self) -> El<'_> {
+    fn library_view(&self) -> El<'_> {
         let work: El = if self.page == Page::Data {
             self.nc_view()
+        } else if self.page == Page::Mcp {
+            self.mcp_view()
+        } else if self.page == Page::Panel {
+            self.cnc_panel_view()
+        } else if self.page == Page::Status {
+            self.status_view()
+        } else if self.page == Page::Changes {
+            self.changes_view()
+        } else if self.page == Page::Macros {
+            self.macro_view()
         } else if self.page == Page::History {
             self.journal()
         } else {
@@ -1152,7 +1306,7 @@ impl Studio {
             .into()
         };
         let mut content = column![self.top(), work]
-            .spacing(20)
+            .spacing(if matches!(self.page,Page::Status|Page::Panel) {10}else{20})
             .padding(iced::Padding {
                 top: 24.,
                 right: 24.,
@@ -1173,14 +1327,31 @@ impl Studio {
                 .spacing(8),
             );
         }
-        let base = container(row![
+        container(row![
             self.sidebar(),
             self.divider(panels::Side::Projects),
             content
         ])
-        .style(fill(color!(0xf5f6fb), 0.));
+        .style(fill(color!(0xf5f6fb), 0.))
+        .into()
+    }
+    pub fn view(&self) -> El<'_> {
+        let base = if self.editor.active {
+            self.editor_view()
+        } else {
+            self.library_view()
+        };
         if self.modal == Dialog::None && self.busy.is_none() {
             return base.into();
+        }
+        if let Dialog::ProgramMenu(p) | Dialog::File(p) = self.modal
+            && self.busy.is_none()
+        {
+            // MouseArea must receive the press before the opaque layer can consume it.
+            let close = opaque(mouse_area(space::horizontal().height(Fill))
+                .on_press(Msg::DismissMenu)
+                .on_right_press(Msg::DismissMenu));
+            return stack![base,close,self.file_menu(p)].into()
         }
         let bg = mouse_area(
             container(space::horizontal().height(Fill)).style(fill(color!(0x101933, 0.44), 0.)),
@@ -1189,6 +1360,56 @@ impl Studio {
         stack![base, bg, center(opaque(self.dialog())).padding(25)].into()
     }
 
+    fn file_menu(&self, point: iced::Point) -> El<'_> {
+        let remote=matches!(self.modal, Dialog::ProgramMenu(_));
+        let count=self.selection.paths.len();
+        let multi=count>1;
+        let heading=if multi && !remote {
+            format!("{} · {count}",tr("Выбрано"))
+        } else {
+            self.selected().map_or_else(String::new,|f|short(&f.name,30))
+        };
+        let entry=|label:String,key:&str,msg:Msg,fg:Color|{
+            button(row![icon(key,17.,fg),bold(label,13.,fg)].spacing(10).align_y(Center))
+                .width(Fill).padding([10,12]).style(btn(WHITE,SOFT,Color::TRANSPARENT,fg,7.)).on_press(msg)
+        };
+        let mut menu=column![
+            container(bold(heading,13.,PURPLE)).padding([7,12]),
+            line(LINE_COLOR)
+        ].spacing(3);
+        if remote {
+            let delete=if multi {format!("{} ({count})",tr("Удалить со станка"))}else{tr("Удалить со станка").to_owned()};
+            menu=menu.push(entry(tr("Открыть в редакторе").into(),"code",Msg::ProgramOpen,INK))
+                .push(entry(tr("Выбрать УП").into(),"check",Msg::ProgramSelect,INK))
+                .push(line(LINE_COLOR))
+                .push(entry(delete,"trash",Msg::ProgramDelete,RED));
+        } else {
+            if !multi {
+                menu=menu.push(entry(tr("Открыть в редакторе").into(),"code",Msg::Ed(editor::Event::Selected),INK));
+            }
+            menu=menu.push(entry(tr("Отправить на станок").into(),"send",Msg::SendSelected,INK));
+            if !multi {
+                menu=menu.push(entry(tr("Развернуть код").into(),"expand",Msg::Modal(Dialog::Code),INK))
+                    .push(line(LINE_COLOR))
+                    .push(entry(tr("Показать в проводнике").into(),"open",Msg::Reveal,INK))
+                    .push(entry(tr("Копировать путь").into(),"copy",Msg::Copy,INK))
+                    .push(entry(tr("Добавить в папку").into(),"plus",Msg::Modal(Dialog::ChooseFolder),INK))
+                    .push(line(LINE_COLOR))
+                    .push(entry(tr("Убрать из библиотеки").into(),"x",Msg::Modal(Dialog::Unlink),RED));
+            }
+        }
+        let menu=container(menu).width(278).padding(7).style(card);
+        let height=if remote {192.}else if multi {108.}else{358.};
+        let left=point.x.min(self.width-290.).max(4.);
+        let top=point.y.min(self.height-height).max(4.);
+        container(opaque(menu)).padding(iced::Padding{top,left,right:0.,bottom:0.}).into()
+    }
+
+    fn switch_program_option(&self) -> El<'_> {
+        checkbox(!self.skip_reload)
+            .label(tr("Временно выбрать O8999.CNC (STOP). Создать, если нет."))
+            .size(17).text_size(13).on_toggle(Msg::SkipReload).into()
+    }
     fn dialog(&self) -> El<'_> {
         let row_action = |key: &str, title: &'static str, sub: &'static str, msg: Msg| -> El<'_> {
             button(
@@ -1218,31 +1439,78 @@ impl Studio {
         let mut submit_icon = "";
         let mut dismiss = tr("Отмена");
         let mut danger = false;
-        let mut heading = String::new();
+        let heading: String;
         if let Some((action, _, title)) = &self.busy {
             heading = if self.cancelling {
                 tr("Отмена операции…").to_owned()
             } else {
                 format!("{title}…")
             };
-            section=section.push(pair(tr("Контроллер"),format!("{}:{}",self.lib.net[0],self.lib.net[1]))).push(line(LINE_COLOR))
-            .push(txt(match action{
-                Action::Send=>tr("Передача с обратным чтением и проверкой SHA-256. При отмене на ЧПУ может остаться неполная программа."),
+            section = section
+                .push(pair(
+                    tr("Контроллер"),
+                    format!("{}:{}", self.lib.net[0], self.lib.net[1]),
+                ))
+                .push(line(LINE_COLOR));
+            if let Some(p) = self.progress {
+                let fraction = p.fraction();
+                let color = if p.phase == Phase::Verify {
+                    GREEN
+                } else {
+                    PURPLE
+                };
+                let bar = iced::widget::progress_bar(0.0..=1., fraction)
+                    .girth(12)
+                    .style(move |_| iced::widget::progress_bar::Style {
+                        background: LINE_COLOR.into(),
+                        bar: color.into(),
+                        border: iced::border::rounded(6.),
+                    });
+                let mut progress = column![
+                    row![
+                        bold(p.label(), 14., INK),
+                        space::horizontal(),
+                        bold(format!("{}%", (fraction * 100.).floor() as u32), 15., color)
+                    ]
+                    .align_y(Center),
+                    bar
+                ]
+                .spacing(10);
+                if p.total > 0 {
+                    let amount =
+                        |n, total| format!("{} / {}", library::size(n), library::size(total));
+                    progress = progress.push(pair(
+                        tr("Всего передано"),
+                        amount(p.completed + p.done, p.total),
+                    ));
+                    if p.total > p.size {
+                        progress = progress.push(pair(tr("Текущий этап"), amount(p.done, p.size)))
+                    }
+                }
+                section = section.push(progress)
+            }
+            section=section.push(txt(match action{
+                _ if self.changes.writing => tr("При отмене уже отправленная команда останется в силе."),
+                _ if self.changes.working => tr("Проверка данных на ЧПУ через GSKRM"),
+                Action::Send=>tr("Передача с обратным чтением и проверкой SHA-256. При отмене на ЧПУ может остаться неполный файл."),
+                Action::Delete=>tr("Удалить со станка"),
                 Action::Receive=>tr("Локальный файл будет сохранён после окончания передачи."),
                 Action::Compare=>tr("Читаем файл с ЧПУ и сравниваем контрольные суммы."),
                 _=>tr("Ожидаем ответ контроллера по UDP.")
             },14.,SUB));
             if !self.cancelling {
-                controls = controls.push(action_button(
-                    tr("Отменить операцию"),
-                    "",
-                    Msg::Cancel,
-                    true,
-                ))
+                controls = controls
+                    .push(txt("Enter / Space", 11., SUB))
+                    .push(action_button(
+                        tr("Отменить операцию"),
+                        "",
+                        Msg::Cancel,
+                        true,
+                    ))
             }
         } else {
             match &self.modal {
-                Dialog::None => return space::horizontal().into(),
+                Dialog::None | Dialog::File(_) | Dialog::ProgramMenu(_) => return space::horizontal().into(),
                 Dialog::Add => {
                     heading = tr("Добавить в библиотеку").into();
                     section = section.push(
@@ -1337,6 +1605,12 @@ impl Studio {
                     heading = short(self.label(*id), 29);
                     let mut opts = column![
                         row_action(
+                            "send",
+                            tr("Отправить папку на станок"),
+                            tr("Все CNC, включая вложенные папки"),
+                            Msg::SendFolder(*id)
+                        ),
+                        row_action(
                             "plus",
                             tr("Добавить файлы"),
                             tr("Сохранить ссылки на локальные файлы"),
@@ -1415,49 +1689,6 @@ impl Studio {
                     submit = Some((tr("Обновить проект"), Msg::Accept));
                     danger = true;
                 }
-                Dialog::File => {
-                    if let Some(item) = self.selected() {
-                        heading = short(&item.name, 26);
-                        section = section
-                            .push(txt(item.path.display().to_string(), 13., SUB))
-                            .push(
-                                column![
-                                    row_action(
-                                        "expand",
-                                        tr("Развернуть код"),
-                                        tr("Открыть большой просмотр"),
-                                        Msg::Modal(Dialog::Code)
-                                    ),
-                                    row_action(
-                                        "open",
-                                        tr("Показать в проводнике"),
-                                        tr("Открыть папку с исходным файлом"),
-                                        Msg::Reveal
-                                    ),
-                                    row_action(
-                                        "copy",
-                                        tr("Копировать путь"),
-                                        tr("Полный путь к локальному файлу"),
-                                        Msg::Copy
-                                    ),
-                                    row_action(
-                                        "plus",
-                                        tr("Добавить в папку"),
-                                        tr("Сохранить ссылку в выбранном проекте"),
-                                        Msg::Modal(Dialog::ChooseFolder)
-                                    ),
-                                    row_action(
-                                        "x",
-                                        tr("Убрать из библиотеки"),
-                                        tr("Файл на диске не изменится"),
-                                        Msg::Modal(Dialog::Unlink)
-                                    )
-                                ]
-                                .spacing(1),
-                            );
-                    }
-                    dismiss = "";
-                }
                 Dialog::ChooseFolder => {
                     heading = tr("Куда добавить файл?").into();
                     let mut folders = Column::new().spacing(3);
@@ -1489,6 +1720,24 @@ impl Studio {
                         ))
                     } else {
                         section = section.push(list(folders).height(280))
+                    }
+                }
+                Dialog::DeleteRemote(plan) => {
+                    heading=format!("{} · {}",tr("Удалить со станка"),plan.files.len());
+                    section=section.push(bold(format!("{}:{}   {}",plan.net[0],plan.net[1],plan.dir.path()),14.,INK));
+                    let mut files=Column::new().spacing(6);
+                    for (name,size) in &plan.files {
+                        files=files.push(row![txt(name.as_str(),14.,INK).width(Fill),txt(library::size(*size),13.,SUB)].spacing(8));
+                    }
+                    section=section.push(list(files).height((plan.files.len() as f32 * 26.).min(220.)))
+                        .push(txt(tr("Файлы будут удалены с ЧПУ без возможности отмены. Локальные копии сохранятся."),14.,RED));
+                    if plan.dir!=MachineDir::Programs {
+                        section=section.push(checkbox(self.confirm_data).label(tr("Подтверждаю удаление системных файлов или Ladder")).text_size(13).size(17).on_toggle(Msg::ConfirmData));
+                    }
+                    if plan.dir==MachineDir::Programs || self.confirm_data {
+                        danger=true;
+                        submit_icon="trash";
+                        submit=Some((tr("Удалить со станка"),Msg::DeleteConfirmed));
                     }
                 }
                 Dialog::Unlink | Dialog::Remove(_) | Dialog::ClearLog => {
@@ -1540,7 +1789,9 @@ impl Studio {
                 Dialog::Help => {
                     heading = tr("Быстрые действия").into();
                     section=section.push(pair(tr("Поиск по списку"),"Ctrl + K")).push(pair(tr("Открыть CNC или NCP"),"Ctrl + O"))
-                        .push(pair(tr("Выбрать файл"),"↑   ↓")).push(pair(tr("Развернуть код"),"Enter"))
+                        .push(pair(tr("Отправить на станок"),"Ctrl + Space"))
+                        .push(pair(tr("Выделить все"),"Ctrl + A"))
+                        .push(pair(tr("Выбрать файл"),"Ctrl / Shift + ↑ ↓")).push(pair(tr("Развернуть код"),"Enter"))
                         .push(pair(tr("Обновить текущий список"),"F5")).push(pair(tr("Закрыть окно или сбросить поиск"),"Esc")).push(line(LINE_COLOR))
                         .push(txt(tr("Перетащите файл в окно или откройте его через меню. Правый клик по строке покажет действия. Звезда сохраняет файл в избранном."),13.,SUB))
                         .push(txt(tr("В библиотеке хранятся ссылки. Изменения не затрагивают исходный NCP. Для повторного импорта откройте меню проекта."),13.,SUB));
@@ -1553,6 +1804,7 @@ impl Studio {
                         Some(self.language),
                         Msg::ChooseLanguage,
                     )
+                    .style(pick_style)
                     .text_shaping(iced::advanced::text::Shaping::Advanced)
                     .text_size(14)
                     .width(190)
@@ -1575,6 +1827,7 @@ impl Studio {
                         (self.model != Model::Unselected).then_some(self.model),
                         Msg::ChooseModel,
                     )
+                    .style(pick_style)
                     .placeholder(tr("Выберите модель"))
                     .text_shaping(iced::advanced::text::Shaping::Advanced)
                     .text_size(14)
@@ -1637,6 +1890,55 @@ impl Studio {
                         .style(card)
                         .into();
                 }
+                Dialog::Batch(_) => {
+                    heading = tr("Отправка на станок").into();
+                    if let Some(plan) = &self.batch {
+                        section = section
+                            .push(pair(
+                                tr("Станок"),
+                                format!(
+                                    "{} · {}:{}",
+                                    self.lib.model, self.lib.net[0], self.lib.net[1]
+                                ),
+                            ))
+                            .push(pair(tr("Каталог"), DIR))
+                            .push(pair(tr("Выбрано"), plan.files.len().to_string()));
+                        let mut programs = Column::new().spacing(10);
+                        for f in &plan.files {
+                            let mut entry = column![
+                                bold(f.name.as_str(), 13., INK),
+                                txt(f.source.display().to_string(), 11.5, SUB)
+                            ]
+                            .spacing(3);
+                            if let Some(num) = &f.mismatch {
+                                entry=entry.push(txt(crate::i18n::render("В коде указан номер {program}. При передаче он не изменится.",&[num]),12.,AMBER))
+                            }
+                            programs = programs.push(entry).push(line(LINE_COLOR))
+                        }
+                        section = section
+                            .push(list(programs).height((self.height - 490.).clamp(115., 235.)));
+                        if plan.skipped > 0 {
+                            section = section.push(pair(
+                                tr("Пропущено файлов других типов"),
+                                plan.skipped.to_string(),
+                            ))
+                        }
+                        section=section.push(checkbox(self.replace).text_shaping(iced::advanced::text::Shaping::Advanced).label(tr("Разрешить замену одноимённых файлов")).size(17).text_size(13).on_toggle(Msg::Replace))
+                        .push(txt(tr("При ошибке очередь остановится. Уже записанные программы останутся на станке."),12.5,SUB));
+                        if self.replace { section = section.push(self.switch_program_option()); }
+                        danger = self.replace;
+                        submit = Some((
+                            if self.replace {
+                                tr("Записать с заменой")
+                            } else {
+                                tr("Отправить")
+                            },
+                            Msg::StartBatch,
+                        ));
+                    } else {
+                        section = section.push(txt(tr("Подготовка файлов…"), 14., SUB))
+                    }
+                }
                 Dialog::Transfer(action) => {
                     let sending = *action == Action::Send;
                     let comparing = *action == Action::Compare;
@@ -1667,39 +1969,53 @@ impl Studio {
                             .style(fill(SOFT, 10.)),
                         );
                     }
+                    let dir = self.transfer_dir();
+                    let data = dir != MachineDir::Programs;
+                    if remote
+                        && sending
+                        && let Some(src) = &self.upload
+                    {
+                        section = section.push(txt(src.display().to_string(), 13., SUB))
+                    }
                     section = section
                         .push(pair(
                             tr("Станок"),
                             format!("{}:{}", self.lib.net[0], self.lib.net[1]),
                         ))
-                        .push(pair(
-                            tr("Каталог"),
-                            if self.lib.model == Model::Unselected {
-                                "—"
-                            } else {
-                                DIR
-                            },
-                        ))
-                        .push(
+                        .push(pair(tr("Каталог"), dir.path()));
+                    let name = self.machine_name();
+                    let valid = self.machine_path(&name).is_some();
+                    if data {
+                        section = section.push(bold(format!("{}/{}", dir.path(), name), 14., INK));
+                        if sending {
+                            section=section.push(txt(tr("Запись системных файлов и Ladder может изменить работу станка. Проверьте совместимость файла и наличие резервной копии."),13.,RED))
+                                .push(checkbox(self.confirm_data).label(tr("Подтверждаю запись этого файла на ЧПУ")).text_size(13).size(17).on_toggle(Msg::ConfirmData));
+                        }
+                    } else {
+                        section = section.push(
                             column![
                                 bold(tr("Имя программы на ЧПУ"), 13., INK),
                                 input("O1234.CNC")
                             ]
                             .spacing(7),
-                        );
-                    let name = self.draft.trim().to_ascii_uppercase();
-                    let valid = valid_name(&name);
+                        )
+                    }
                     if !valid {
                         section = section.push(txt(
-                            tr("Введите латинскую O, четыре цифры и расширение .CNC"),
+                            if data {
+                                tr("Файл не подходит для выбранного каталога.")
+                            } else {
+                                tr("Введите латинскую O, четыре цифры и расширение .CNC")
+                            },
                             13.,
                             AMBER,
-                        ));
+                        ))
                     }
                     if sending {
                         if let Some(program) =
                             self.preview.as_ref().and_then(|p| p.program.as_ref())
                             && valid
+                            && !data
                             && format!("{program}.CNC") != name
                         {
                             section = section.push(txt(
@@ -1712,12 +2028,13 @@ impl Studio {
                             ));
                         }
                         section=section.push(checkbox(self.replace).text_shaping(iced::advanced::text::Shaping::Advanced).label(tr("Разрешить замену одноимённого файла")).size(17).text_size(13).on_toggle(Msg::Replace))
-                            .push(row![icon("shield",19.,GREEN),txt(tr("После записи Studio прочитает программу обратно и сверит SHA-256. При обрыве связи на ЧПУ может остаться неполный файл."),12.5,SUB)].spacing(10));
+                            .push(row![icon("shield",19.,GREEN),txt(tr("После записи Studio прочитает файл обратно и сверит SHA-256. При обрыве связи на ЧПУ может остаться неполный файл."),12.5,SUB)].spacing(10));
+                        if self.replace && !data && !name.eq_ignore_ascii_case("O8999.CNC") && !name.eq_ignore_ascii_case("O0000.CNC") { section = section.push(self.switch_program_option()); }
                         danger = self.replace;
                     } else if comparing {
                         section=section.push(txt(if remote{tr("Далее выберите файл на компьютере. Сравнение SHA-256 не изменит файлы.")}else{tr("Сравним SHA-256 локального файла и программы на ЧПУ без записи на станок.")},13.,SUB))
                     }
-                    if valid {
+                    if valid && (!data || !sending || self.confirm_data) {
                         submit = Some((
                             match action {
                                 Action::Send if self.replace => tr("Записать с заменой"),
@@ -1744,7 +2061,7 @@ impl Studio {
                                 .align_y(Center)
                                 .spacing(12),
                         )
-                        .push(txt(message.as_str(), 14., SUB));
+                         .push(container(scrollable(txt(message.as_str(), 14., SUB)).style(scroll_style)).max_height((self.height * 0.45).max(120.)));
                     if !ok {
                         controls = controls.push(action(
                             tr("Настройки"),
@@ -1759,10 +2076,16 @@ impl Studio {
             if !self.error.is_empty() {
                 section = section.push(txt(self.error.as_str(), 13., RED))
             }
+            if self.modal.dismiss_on_key() && !matches!(self.modal,Dialog::DeleteRemote(_)) {
+                controls = controls.push(txt("Enter / Space", 11., SUB));
+            }
             if !dismiss.is_empty() {
                 controls = controls.push(action(dismiss, "", false, Msg::Back))
             }
             if let Some((title, msg)) = submit {
+                if matches!(msg, Msg::Run(Action::Send) | Msg::StartBatch) {
+                    controls = controls.push(txt("Enter / Space", 11., SUB));
+                }
                 controls = controls.push(action_button(title, submit_icon, msg, danger))
             }
         }
@@ -1795,3 +2118,34 @@ fn action_button<'a>(title: &'a str, key: &str, msg: Msg, danger: bool) -> Butto
 
 #[path = "nc_view.rs"]
 mod nc_view;
+#[path = "macro_view.rs"]
+mod macro_view;
+#[path = "dashboard_view.rs"]
+mod dashboard_view;
+#[path = "cnc_panel_view.rs"]
+mod cnc_panel_view;
+
+#[cfg(test)]
+mod contrast_tests {
+    use super::*;
+    fn luminance(c: Color) -> f32 {
+        let [r, g, b, _] = c.into_linear();
+        0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    fn check(a: Color, b: Color, min: f32) {
+        let (x, y) = (luminance(a), luminance(b));
+        let ratio = (x.max(y) + 0.05) / (x.min(y) + 0.05);
+        assert!(ratio >= min, "{a:?} on {b:?}: {ratio}");
+    }
+    #[test]
+    fn small_text_on_studio_surfaces() {
+        for bg in [WHITE, SOFT, TINT, color!(0xf5f6fb), color!(0xffe6b2)] {
+            check(SUB, bg, 7.);
+            check(MUTED, bg, 5.);
+        }
+        check(AMBER, color!(0xffe1a3), 5.);
+        check(WHITE, PURPLE, 4.5);
+        check(DIM, NIGHT2, 6.);
+        check(MUTED, color!(0xe7eaf3), 5.);
+    }
+}

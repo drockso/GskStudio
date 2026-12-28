@@ -32,7 +32,12 @@ impl Language {
         ["ru", "en", "de", "es", "fr", "zh-CN"][self as usize]
     }
     pub fn active() -> Self {
-        Self::ALL[ACTIVE.load(Ordering::Relaxed)]
+        LOCAL_LANGUAGE
+            .get()
+            .unwrap_or_else(|| Self::ALL[ACTIVE.load(Ordering::Relaxed)])
+    }
+    pub fn activate_local(self) {
+        LOCAL_LANGUAGE.set(Some(self));
     }
     pub fn activate(self) {
         ACTIVE.store(self as usize, Ordering::Relaxed)
@@ -58,6 +63,7 @@ impl fmt::Display for Language {
         )
     }
 }
+thread_local! { static LOCAL_LANGUAGE: std::cell::Cell<Option<Language>> = const { std::cell::Cell::new(None) }; }
 static ACTIVE: AtomicUsize = AtomicUsize::new(0);
 
 // Russian source text is the key. Never look up file contents, paths or user labels.
@@ -74,6 +80,17 @@ static TABLE: LazyLock<HashMap<&str, [&str; 6]>> = LazyLock::new(|| {
         })
         .collect()
 });
+
+// New OS threads do not inherit the MCP session's thread-local language.
+pub fn spawn_localized<T: Send + 'static>(
+    job: impl FnOnce() -> T + Send + 'static,
+) -> std::thread::JoinHandle<T> {
+    let lang = Language::active();
+    std::thread::spawn(move || {
+        lang.activate_local();
+        job()
+    })
+}
 
 pub fn tr(key: &'static str) -> &'static str {
     let lang = Language::active();
@@ -102,6 +119,46 @@ pub fn render(key: &'static str, args: &[&dyn fmt::Display]) -> String {
 mod tests {
     use super::*;
     #[test]
+    fn language_is_inherited_by_background_jobs() {
+        let operator = Language::active();
+        for lang in Language::ALL {
+            std::thread::spawn(move || {
+                lang.activate_local();
+                let result = spawn_localized(|| (Language::active(), tr("Параметры ЧПУ")))
+                    .join()
+                    .unwrap();
+                assert_eq!(result, (lang, TABLE["Параметры ЧПУ"][lang as usize]));
+            })
+            .join()
+            .unwrap();
+        }
+        assert_eq!(operator, Language::active());
+    }
+
+    #[test]
+    fn reference_translations_are_complete() {
+        for (text, skip) in [
+            (include_str!("980mdi.tsv"), 3),
+            (include_str!("980mdc.tsv"), 3),
+            (include_str!("commands.tsv"), 1),
+        ] {
+            for line in text.lines() {
+                let fields: Vec<_> = line.split('\t').skip(skip).collect();
+                assert_eq!(fields.len(), Language::ALL.len(), "{line}");
+                for (i, s) in fields.iter().enumerate() {
+                    assert!(!s.trim().is_empty(), "{line}");
+                    if i > 0 {
+                        assert!(
+                            !s.chars().any(|c| matches!(c, 'А'..='я' | 'Ё' | 'ё')),
+                            "{line}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn translations_are_complete() {
         assert_eq!(
             TABLE.len(),
@@ -119,7 +176,10 @@ mod tests {
                 assert!(!s.is_empty());
                 assert_eq!(slots(key), slots(s), "{s}");
                 if lang != Language::Russian {
-                    assert!(!s.contains(['я', 'ы', 'ж', 'ч']), "{s}")
+                    assert!(
+                        !s.chars().any(|c| matches!(c, 'А'..='я' | 'Ё' | 'ё')),
+                        "{s}"
+                    )
                 }
                 assert_eq!(Language::parse(lang.code()), lang)
             }

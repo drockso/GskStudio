@@ -69,6 +69,7 @@ fn draw_icon(r: &mut Renderer, h: &Handle, ink: Color, x: f32, y: f32, w: f32) {
 }
 #[derive(Default)]
 struct Click {
+    modifiers: iced::keyboard::Modifiers,
     last: Option<(usize, Instant)>,
 }
 pub struct Files<'a>(pub &'a Studio);
@@ -104,23 +105,50 @@ impl Widget<Msg, Theme, Renderer> for Files<'_> {
         _: &Renderer,
         _: &mut dyn Clipboard,
         shell: &mut Shell<'_, Msg>,
-        _: &Rectangle,
+        viewport: &Rectangle,
     ) {
+        match event {
+            Event::Keyboard(iced::keyboard::Event::ModifiersChanged(m)) => {
+                state.state.downcast_mut::<Click>().modifiers = *m
+            }
+            Event::Window(iced::window::Event::Unfocused) => {
+                state.state.downcast_mut::<Click>().modifiers = Default::default()
+            }
+            _ => {}
+        }
         if let Event::Mouse(mouse::Event::ButtonPressed(key)) = event
             && matches!(key, mouse::Button::Left | mouse::Button::Right)
             && let Some((i, edge)) = self.hit(layout.bounds(), cursor)
         {
             let click = state.state.downcast_mut::<Click>();
             let prev = click.last.take();
+            let double = prev.is_some_and(|(j, time)| i == j && time.elapsed() < Duration::from_millis(380));
+            let menu_position=|| {
+                let mut at=cursor.position().unwrap_or_default();
+                at.y-=viewport.y-layout.bounds().y;
+                at
+            };
             let action = if self.0.page == Page::Machine {
-                Msg::Pick(i)
+                let programs=self.0.machine_dir==crate::MachineDir::Programs;
+                if *key == mouse::Button::Right && programs {
+                    Msg::ProgramMenu(i,menu_position())
+                }
+                else if *key == mouse::Button::Right { Msg::AskDelete(Some(i)) }
+                else if !programs || click.modifiers.control() || click.modifiers.shift() {
+                    Msg::Extend(i, click.modifiers.control(), click.modifiers.shift())
+                } else if double {
+                    Msg::ProgramDoubleClick(i)
+                } else {
+                    click.last = Some((i, Instant::now()));
+                    Msg::Pick(i)
+                }
             } else if *key == mouse::Button::Right {
-                Msg::More(i)
+                Msg::More(i,menu_position())
             } else if edge < 48. {
                 Msg::Star(i)
-            } else if prev
-                .is_some_and(|(j, time)| i == j && time.elapsed() < Duration::from_millis(380))
-            {
+            } else if click.modifiers.control() || click.modifiers.shift() {
+                Msg::Extend(i, click.modifiers.control(), click.modifiers.shift())
+            } else if double {
                 Msg::Preview(i)
             } else {
                 click.last = Some((i, Instant::now()));
@@ -174,7 +202,7 @@ impl Widget<Msg, Theme, Renderer> for Files<'_> {
         for i in visible(b, viewport, HEIGHT, app.items.len()) {
             let f = &app.items[i];
             let y = b.y + i as f32 * HEIGHT;
-            let selected = app.picked == Some(i);
+            let selected = app.selection.paths.contains(&f.path);
             let hover = hovered.filter(|(j, _)| *j == i);
             let changed = f.meta.as_ref().and_then(|m| m.changed) == Some(true);
             if changed {
@@ -280,7 +308,7 @@ impl Widget<Msg, Theme, Renderer> for Files<'_> {
                     if f.favorite || hover.is_some_and(|(_, d)| d < 48.) {
                         color!(0xf2a425)
                     } else {
-                        color!(0xbac1d1)
+                        color!(0x7785a0)
                     },
                     x + w - 34.,
                     y + 18.,
@@ -350,7 +378,7 @@ impl Widget<Msg, Theme, Renderer> for Code<'_> {
                 &format!("{:>4}", i + 1),
                 MONO,
                 11.5,
-                color!(0x74809c),
+                color!(0xa4b2d0),
             );
             let x = b.x + 51.;
             let mut off = 0.;

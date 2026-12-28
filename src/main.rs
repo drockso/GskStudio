@@ -1,26 +1,42 @@
 #![windows_subsystem = "windows"]
 mod art;
+mod mcp;
+mod batch;
+mod dashboard;
+mod changes;
+mod cnc_panel;
+mod cam;
+mod editor;
+mod explain;
 mod i18n;
+mod nc_text;
 use i18n::{Language, tr};
 mod model;
 use model::Model;
 mod library;
 mod monitor;
 mod nc;
+mod macros;
+pub mod gskrm;
 mod panels;
+mod progress;
 #[allow(dead_code)]
 mod project;
 mod rows;
 mod transfer;
+use progress::{Meter, Phase, Progress};
 mod view;
 
-use gsk::{client::DirEntry, wire};
+mod machine;
+mod deletion;
+use gsk::wire;
 use iced::{
     Element, Font, Subscription, Task, Theme, keyboard,
     widget::{operation, scrollable},
     window,
 };
 use library::{Library, Meta, Record, basename, config, valid_name};
+use machine::MachineDir;
 use std::{
     collections::{HashMap, HashSet},
     io::Read,
@@ -42,33 +58,60 @@ fn main() -> iced::Result {
     {
         Language::parse(&lang).activate();
     }
+    let files = cam::arguments(std::env::args_os().skip(1));
+    let inbox = match cam::start(&files) {
+        Ok(None) => return Ok(()),
+        Ok(Some(lock)) => Some(Arc::new(lock)),
+        Err(_) => None,
+    };
     let layout = panels::Panels::load();
-    iced::application(move || Studio::new(layout), Studio::update, Studio::view)
-        .title("GSK Studio")
-        .settings(iced::Settings {
-            vsync: false,
-            default_font: Font::with_name("Inter"),
-            default_text_size: iced::Pixels(14.),
-            ..Default::default()
-        })
-        .theme(Theme::Light)
-        .subscription(Studio::subscriptions)
-        .window(window::Settings {
-            icon: Some(
-                window::icon::from_rgba(
-                    include_bytes!(concat!(env!("OUT_DIR"), "/studio.rgba")).to_vec(),
-                    64,
-                    64,
-                )
-                .unwrap(),
-            ),
-            size: layout.window_size(),
-            maximized: layout.maximized,
-            min_size: Some(panels::MIN_SIZE),
-            exit_on_close_request: false,
-            ..Default::default()
-        })
-        .run()
+    iced::application(
+        move || {
+            let (mut app, start) = Studio::new(layout);
+            app.editor.inbox = inbox.clone();
+            let launch = app.incoming(files.clone());
+            (app, Task::batch([start, launch]))
+        },
+        Studio::update,
+        Studio::view,
+    )
+    .title(|app: &Studio| {
+        if app.editor.active
+            && let Some(d) = app.editor.current()
+        {
+            format!(
+                "{}{} — GSK Studio",
+                if d.dirty { "• " } else { "" },
+                d.name()
+            )
+        } else {
+            "GSK Studio".to_owned()
+        }
+    })
+    .settings(iced::Settings {
+        vsync: false,
+        default_font: Font::with_name("Inter"),
+        default_text_size: iced::Pixels(14.),
+        ..Default::default()
+    })
+    .theme(Theme::Light)
+    .subscription(Studio::subscriptions)
+    .window(window::Settings {
+        icon: Some(
+            window::icon::from_rgba(
+                include_bytes!(concat!(env!("OUT_DIR"), "/studio.rgba")).to_vec(),
+                64,
+                64,
+            )
+            .unwrap(),
+        ),
+        size: layout.window_size(),
+        maximized: layout.maximized,
+        min_size: Some(panels::MIN_SIZE),
+        exit_on_close_request: false,
+        ..Default::default()
+    })
+    .run()
 }
 
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,6 +122,11 @@ enum Page {
     Folder(usize),
     Machine,
     Data,
+    Macros,
+    Changes,
+    Status,
+    Panel,
+    Mcp,
     History,
 }
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,26 +156,68 @@ enum Dialog {
     Remove(usize),
     Folder(usize),
     Add,
-    File,
+    File(iced::Point),
     Unlink,
     ChooseFolder,
     Reload(usize),
     Code,
     Filters,
+    Batch(u64),
     Transfer(Action),
     Result(bool, String, String),
     ClearLog,
+    DeleteRemote(deletion::Plan),
+    ProgramMenu(iced::Point),
+}
+impl Dialog {
+    fn dismiss_on_key(&self) -> bool {
+        matches!(
+            self,
+            Self::Result(..) | Self::Unlink | Self::Remove(_) | Self::Reload(_) | Self::ClearLog | Self::DeleteRemote(_)
+        )
+    }
 }
 #[derive(Clone, Debug)]
 enum Msg {
+    Mcp(mcp::Event),
+    MachineDir(MachineDir),
+    ProgramMenu(usize,iced::Point),
+    ProgramDoubleClick(usize),
+    ProgramOpen,
+    ProgramSelect,
+    ProgramDelete,
+    ProgramDone(Result<editor::remote_edit::Done,String>),
+    AskDelete(Option<usize>),
+    DeleteConfirmed,
+    DeleteDone(Option<machine::Catalog>,Result<Outcome,String>),
+    Upload,
+    ConfirmData(bool),
+    Ed(editor::Event),
+    Incoming(Vec<PathBuf>),
     Nc(nc::Event),
+    Macro(macros::Event),
+    Changes(changes::Event),
+    Dashboard(dashboard::Event),
+    Panel(cnc_panel::Event),
     Page(Page),
     Expand(usize),
     Pick(usize),
+    Extend(usize, bool, bool),
+    SelectAll,
+    SendSelected,
+    SendFolder(usize),
+    StartBatch,
+    Prepared(u64, Result<Arc<batch::Plan>, String>),
+    Progress(String),
+    Bytes(Arc<AtomicBool>, Progress),
+    Verified(PathBuf, String, String),
+    BatchEnd(Result<Outcome, String>),
     Star(usize),
-    More(usize),
+    More(usize, iced::Point),
+    DismissMenu,
     Preview(usize),
-    Move(i32),
+    Move(i32, keyboard::Modifiers),
+    DialogKey { uncaptured_enter: bool },
     Query(String),
     Search,
     Sort(Sort),
@@ -142,6 +232,7 @@ enum Msg {
     Input(String),
     Setting(usize, String),
     Replace(bool),
+    SkipReload(bool),
     Ladder(usize),
     WithLadder(bool),
     Link(usize),
@@ -153,6 +244,7 @@ enum Msg {
     Copy,
     CopyCode,
     Poll,
+    DiskChanges(Arc<Vec<editor::Change>>),
     Loaded(usize, Arc<HashMap<PathBuf, Meta>>),
     Read(usize, Arc<Preview>),
     Run(Action),
@@ -227,7 +319,14 @@ struct Item {
 }
 #[derive(Default)]
 struct Studio {
+    headless: bool,
+    mcp: mcp::Panel,
+    editor: editor::Workspace,
     nc: nc::Data,
+    macros: macros::Panel,
+    changes: changes::Panel,
+    dashboard: dashboard::Dashboard,
+    cnc_panel: cnc_panel::Panel,
     lib: Library,
     read_only: bool,
     net: [String; 3],
@@ -239,6 +338,9 @@ struct Studio {
     desc: bool,
     items: Vec<Item>,
     picked: Option<usize>,
+    selection: batch::Selection,
+    batch: Option<Arc<batch::Plan>>,
+    batch_id: u64,
     external: Vec<PathBuf>,
     metadata: Arc<HashMap<PathBuf, Meta>>,
     meta_id: usize,
@@ -251,11 +353,16 @@ struct Studio {
     modal: Dialog,
     draft: String,
     replace: bool,
+    skip_reload: bool,
     error: String,
     notice: String,
-    remote: Option<Vec<DirEntry>>,
+    remote: Option<machine::Catalog>,
+    machine_dir: MachineDir,
+    upload: Option<PathBuf>,
+    confirm_data: bool,
     last_read: Option<String>,
     failed: bool,
+    progress: Option<Progress>,
     busy: Option<(Action, Arc<AtomicBool>, String)>,
     cancelling: bool,
     with_ladder: bool,
@@ -272,6 +379,7 @@ impl Studio {
         let size = panels.window_size();
         let mut app = Self {
             nc: nc::Data::new(lib.model),
+            macros: macros::Panel::default(),
             lib,
             panels,
             width: size.width,
@@ -286,48 +394,102 @@ impl Studio {
             app.modal = Dialog::Result(false, tr("Загрузка библиотеки").into(), e)
         }
         app.rebuild();
-        let tasks = Task::batch([app.refresh_meta(), app.pick(0)]);
+        let tasks = Task::batch([app.refresh_meta(), app.pick(0), app.init_mcp()]);
         (app, tasks)
     }
     fn subscriptions(&self) -> Subscription<Msg> {
         Subscription::batch([
             Subscription::run(monitor::ticks),
+            if let Some(inbox) = &self.editor.inbox {
+                Subscription::run_with(inbox.dir.clone(), cam::requests)
+            } else {
+                Subscription::none()
+            },
             window::close_requests().map(|_| Msg::Close),
             iced::event::listen_with(|event, status, id| match event {
                 iced::Event::Window(
                     window::Event::Opened { size, .. } | window::Event::Resized(size),
                 ) => Some(Msg::Resize(id, size)),
+                iced::Event::Window(window::Event::Unfocused) => Some(Msg::DismissMenu),
                 iced::Event::Window(window::Event::FileDropped(p)) => Some(Msg::Drop(p)),
                 iced::Event::Keyboard(keyboard::Event::KeyPressed {
                     key,
                     modifiers,
                     physical_key,
+                    repeat,
                     ..
-                }) => {
-                    use keyboard::{
-                        Key,
-                        key::{Code, Named, Physical},
-                    };
-                    match (key.as_ref(), physical_key) {
-                        (Key::Named(Named::Escape), _) => Some(Msg::Escape),
-                        (_, Physical::Code(Code::KeyK | Code::KeyF)) if modifiers.command() => {
-                            Some(Msg::Search)
-                        }
-                        (_, Physical::Code(Code::KeyO)) if modifiers.command() => Some(Msg::Open),
-                        (Key::Named(Named::Tab), _) => Some(Msg::FocusNext(modifiers.shift())),
-                        _ if status == iced::event::Status::Captured => None,
-                        (Key::Named(Named::ArrowUp), _) => Some(Msg::Move(-1)),
-                        (Key::Named(Named::ArrowDown), _) => Some(Msg::Move(1)),
-                        (Key::Named(Named::F5), _) => Some(Msg::Refresh),
-                        (Key::Named(Named::Enter), _) => Some(Msg::Accept),
-                        _ => None,
-                    }
-                }
+                }) => Self::shortcut(key, physical_key, modifiers, repeat, status),
                 _ => None,
             }),
         ])
     }
+    fn shortcut(
+        key: keyboard::Key,
+        physical_key: keyboard::key::Physical,
+        modifiers: keyboard::Modifiers,
+        repeat: bool,
+        status: iced::event::Status,
+    ) -> Option<Msg> {
+        use editor::{Event as Ed, Tool};
+        use keyboard::{
+            Key,
+            key::{Code, Named, Physical},
+        };
+        if let Physical::Code(code) = physical_key
+            && !repeat
+            && !modifiers.alt()
+        {
+            let cmd = modifiers.command();
+            let shift = modifiers.shift();
+            let action = match code {
+                Code::KeyS if cmd => Some(Ed::Save(shift)),
+                Code::KeyN if cmd => Some(Ed::New),
+                Code::KeyW if cmd => Some(Ed::Close),
+                Code::KeyH if cmd => Some(Ed::Tool(Tool::Replace)),
+                Code::KeyG if cmd => Some(Ed::Tool(Tool::Line)),
+                Code::KeyZ if cmd => Some(Ed::History(shift)),
+                Code::KeyY if cmd => Some(Ed::History(true)),
+                Code::F3 => Some(Ed::Next(shift)),
+                Code::Equal | Code::NumpadAdd if cmd => Some(Ed::Zoom(1)),
+                Code::Minus | Code::NumpadSubtract if cmd => Some(Ed::Zoom(-1)),
+                _ => None,
+            };
+            if let Some(e) = action {
+                return Some(Msg::Ed(e));
+            }
+        }
+        match (key.as_ref(), physical_key) {
+            (Key::Named(Named::Escape), _) => Some(Msg::Escape),
+            (_, Physical::Code(Code::KeyK | Code::KeyF)) if modifiers.command() => {
+                Some(Msg::Search)
+            }
+            (_, Physical::Code(Code::Space))
+                if !repeat && modifiers == keyboard::Modifiers::CTRL =>
+            {
+                Some(Msg::SendSelected)
+            }
+            (_, Physical::Code(Code::Space | Code::Enter | Code::NumpadEnter))
+                if !repeat && modifiers.is_empty() =>
+            {
+                Some(Msg::DialogKey {
+                    uncaptured_enter: key.as_ref() == Key::Named(Named::Enter)
+                        && status != iced::event::Status::Captured,
+                })
+            }
+            (_, Physical::Code(Code::KeyO)) if modifiers.command() => Some(Msg::Open),
+            (Key::Named(Named::Tab), _) => Some(Msg::FocusNext(modifiers.shift())),
+            _ if status == iced::event::Status::Captured => None,
+            (Key::Named(Named::Delete), _) if !repeat && modifiers.is_empty() => Some(Msg::AskDelete(None)),
+            (_, Physical::Code(Code::KeyA)) if modifiers.control() => Some(Msg::SelectAll),
+            (Key::Named(Named::ArrowUp), _) => Some(Msg::Move(-1, modifiers)),
+            (Key::Named(Named::ArrowDown), _) => Some(Msg::Move(1, modifiers)),
+            (Key::Named(Named::F5), _) => Some(Msg::Refresh),
+
+            _ => None,
+        }
+    }
     fn save(&mut self) {
+        if self.headless { return; }
         if self.read_only {
             self.notice = tr("Библиотека только для чтения. Изменения временные.").into();
             return;
@@ -371,7 +533,12 @@ impl Studio {
             Page::All => tr("Все файлы"),
             Page::Stars => tr("Избранное"),
             Page::Folder(i) => self.label(i),
-            Page::Data => tr("Данные ЧПУ"),
+            Page::Data => tr("Параметры ЧПУ"),
+            Page::Status => tr("Статус ЧПУ"),
+            Page::Panel => tr("Панель ЧПУ"),
+            Page::Mcp => tr("MCP Сервер"),
+            Page::Changes => tr("Изменение параметров"),
+            Page::Macros => tr("Макропеременные"),
             Page::Machine => tr("Файлы на станке"),
             Page::History => tr("Журнал операций"),
         }
@@ -419,15 +586,17 @@ impl Studio {
         };
         match self.page {
             Page::Machine => {
-                if let Some(files) = &self.remote {
+                if let Some(Ok(files)) = self.remote.as_ref().and_then(|c| c.get(&self.machine_dir))
+                {
                     for file in files
                         .iter()
                         .filter(|e| e.name.to_lowercase().contains(&search))
                     {
                         items.push(Item {
                             name: file.name.clone(),
+                            path: PathBuf::from(self.machine_dir.path()).join(&file.name),
                             project: tr("ЧПУ").into(),
-                            location: DIR.into(),
+                            location: self.machine_dir.path().into(),
                             meta: Some(Meta {
                                 bytes: file.size as u64,
                                 ..Default::default()
@@ -437,7 +606,7 @@ impl Studio {
                     }
                 }
             }
-            Page::Data | Page::History => {}
+            Page::Data | Page::Macros | Page::Changes | Page::Status | Page::Panel | Page::Mcp | Page::History => {}
             _ => {
                 let parent = self.current_folder();
                 for f in &self.lib.folders {
@@ -471,6 +640,10 @@ impl Studio {
         }
         if self.desc {
             items.reverse()
+        }
+        if !self.selection.paths.is_empty() {
+            let visible: HashSet<_> = items.iter().map(|f| &f.path).collect();
+            self.selection.paths.retain(|p| visible.contains(p));
         }
         self.items = items;
     }
@@ -510,6 +683,14 @@ impl Studio {
         )
     }
     fn pick(&mut self, i: usize) -> Task<Msg> {
+        self.selection = batch::Selection::default();
+        if let Some(f) = self.items.get(i)
+        {
+            self.selection.paths.insert(f.path.clone());
+        }
+        self.focus_row(i)
+    }
+    fn focus_row(&mut self, i: usize) -> Task<Msg> {
         self.read_id += 1;
         self.preview = None;
         self.picked = self.items.get(i).map(|_| i);
@@ -540,6 +721,8 @@ impl Studio {
         {
             self.notice = e
         }
+        if self.page==Page::Changes {self.changes.invalidate();}
+        if page==Page::Changes && !self.headless {self.changes.refresh(true);}
         self.page = page;
         self.query.clear();
         self.filter = Filter::All;
@@ -555,6 +738,14 @@ impl Studio {
     fn reveal_selected(&self) -> Task<Msg> {
         let row = self.picked.unwrap_or(0) as f32 * rows::HEIGHT;
         scroll("files", (row - (self.height - 265.) / 2.).max(0.))
+    }
+    fn add_paths(&mut self,id:usize,files:Vec<PathBuf>)->Task<Msg>{
+        let Some(f)=self.lib.folders.iter_mut().find(|f|f.id==id) else{return Task::none()};
+        for p in files {
+            if !f.files.contains(&p){ f.files.push(p) }
+        }
+        self.save();
+        Task::batch([self.navigate(Page::Folder(id)),self.refresh_meta()])
     }
     fn open_path(&mut self, path: PathBuf) -> Task<Msg> {
         if path
@@ -589,8 +780,12 @@ impl Studio {
         Task::none()
     }
     fn modal(&mut self, dialog: Dialog) -> Task<Msg> {
+        self.mcp.invalidate_plan();
         self.error.clear();
-        self.replace = false;
+        self.batch = None;
+        self.upload = None;
+        self.confirm_data = false;
+        self.replace = dialog == Dialog::Transfer(Action::Send);
         self.draft.clear();
         match dialog {
             Dialog::New(0) => self.with_ladder = false,
@@ -601,10 +796,12 @@ impl Studio {
                 self.language = Language::active()
             }
             Dialog::Transfer(_) => {
-                if let Some(i) = self.selected()
-                    && valid_name(&i.name)
-                {
-                    self.draft = i.name.to_ascii_uppercase()
+                if let Some(i) = self.selected() {
+                    if self.page == Page::Machine || self.transfer_dir() != MachineDir::Programs {
+                        self.draft = i.name.clone()
+                    } else if valid_name(&i.name) {
+                        self.draft = i.name.to_ascii_uppercase()
+                    }
                 }
             }
             _ => {}
@@ -617,6 +814,8 @@ impl Studio {
     }
     fn accept(&mut self) -> Task<Msg> {
         match self.modal {
+            Dialog::Transfer(Action::Send) => return self.network(Action::Send),
+            Dialog::Batch(_) => return self.start_batch(),
             Dialog::None if self.page != Page::Machine && self.selected().is_some() => {
                 return self.modal(Dialog::Code);
             }
@@ -626,11 +825,11 @@ impl Studio {
                     return Task::none();
                 }
                 if self.language != Language::active() {
-                    if let Err(e) = library::save_language(self.language) {
+                    if !self.headless && let Err(e) = library::save_language(self.language) {
                         self.error = e.to_string();
                         return Task::none();
                     }
-                    self.language.activate();
+                    if self.headless { self.language.activate_local(); } else { self.language.activate(); }
                     self.nc.relabel();
                 }
                 let net = self.net.clone().map(|s| s.trim().to_owned());
@@ -638,6 +837,11 @@ impl Studio {
                 if self.lib.net != net || self.lib.model != self.model {
                     let reset = self.lib.model.profile() != self.model.profile()
                         || self.lib.net[..2] != net[..2];
+                    self.changes.invalidate();
+                    self.macros.invalidate();
+                    self.dashboard.reset();
+                    self.cnc_panel.reset();
+                    self.mcp.reset_session();
                     self.lib.net = net;
                     self.lib.model = self.model;
                     if reset {
@@ -758,6 +962,9 @@ impl Studio {
     }
 
     fn network(&mut self, action: Action) -> Task<Msg> {
+        self.network_with(action,None,None)
+    }
+    fn network_with(&mut self, action:Action, chosen:Option<(PathBuf,bool)>, expected_hash:Option<String>) -> Task<Msg> {
         if self.busy.is_some() {
             return Task::none();
         }
@@ -768,17 +975,25 @@ impl Studio {
             Ok(c) => c,
             Err(e) => return self.fail(tr("Проверьте настройки связи"), e),
         };
-        let name = self.draft.trim().to_ascii_uppercase();
+        let name = self.machine_name();
+        let data = self.transfer_dir() != MachineDir::Programs;
+        if action == Action::Send
+            && (self.modal != Dialog::Transfer(Action::Send) || data && !self.confirm_data)
+        {
+            return Task::none();
+        }
         let remote = if action == Action::List {
             DIR.to_owned()
+        } else if let Some(path) = self.machine_path(&name) {
+            path
         } else {
-            match wire::program_path(DIR, &name) {
-                Ok(p) => p,
-                Err(_) => {
-                    self.error = tr("Нужно имя вида O1234.CNC с латинской буквой O").into();
-                    return Task::none();
-                }
+            self.error = if data {
+                tr("Файл не подходит для выбранного каталога.")
+            } else {
+                tr("Нужно имя вида O1234.CNC с латинской буквой O")
             }
+            .into();
+            return Task::none();
         };
         let mut local = PathBuf::new();
         let mut replace = false;
@@ -790,13 +1005,30 @@ impl Studio {
                 if self.modal != Dialog::Transfer(action) {
                     return Task::none();
                 }
+                if action == Action::Send && self.editor.active && !self.editor.sendable(&item.path)
+                {
+                    self.error = tr("Сначала сохраните актуальную версию файла").into();
+                    return Task::none();
+                }
                 local = item.path.clone();
                 replace = self.replace;
             }
-            Action::Send => return Task::none(),
+            Action::Send => {
+                let Some(path) = self.upload.clone() else {
+                    return Task::none();
+                };
+                local = path;
+                replace = self.replace
+            }
+            Action::Compare | Action::Receive if chosen.is_some() => {
+                (local, replace) = chosen.unwrap();
+            }
+            Action::Receive | Action::Compare if self.headless => {
+                return self.fail(tr("Проверьте настройки связи"),"MCP requires an explicit file path".into());
+            }
             Action::Compare => {
                 let Some(path) = rfd::FileDialog::new()
-                    .set_title(tr("С чем сравнить программу на ЧПУ?"))
+                    .set_title(tr("Сравнить с файлом на ПК"))
                     .pick_file()
                 else {
                     return Task::none();
@@ -805,7 +1037,7 @@ impl Studio {
             }
             Action::Receive => {
                 let Some(path) = rfd::FileDialog::new()
-                    .set_title(tr("Сохранить программу с ЧПУ"))
+                    .set_title(tr("Скачать на ПК"))
                     .set_file_name(&name)
                     .save_file()
                 else {
@@ -817,17 +1049,31 @@ impl Studio {
             _ => {}
         }
         let title = match action {
+            Action::Delete => return Task::none(),
             Action::List => tr("Чтение каталога").to_owned(),
             Action::Send => crate::i18n::render("Отправка {name}", &[&name]),
             Action::Receive => crate::i18n::render("Загрузка {name}", &[&name]),
             Action::Compare => crate::i18n::render("Сравнение {name}", &[&name]),
             Action::Stat => crate::i18n::render("Размер {name}", &[&name]),
         };
+        let (meter, updates) = if matches!(action, Action::Send | Action::Receive | Action::Compare)
+        {
+            self.progress = Some(Progress::default());
+            Meter::start(cfg.cancelled.clone())
+        } else {
+            (Meter::default(), Task::none())
+        };
         self.busy = Some((action, cfg.cancelled.clone(), title));
         self.cancelling = false;
         self.modal = Dialog::None;
         self.error.clear();
         self.replace = false;
+        let expected = if expected_hash.is_some() {expected_hash} else if action == Action::Send && self.editor.active {
+            self.editor.current().map(editor::Document::saved_hash)
+        } else {
+            None
+        };
+        let reload = replace && (if self.headless {self.mcp.reload_confirmed} else {!self.skip_reload});
         let job = Job {
             config: cfg,
             remote,
@@ -835,29 +1081,24 @@ impl Studio {
             local,
             replace,
         };
-        Task::perform(
-            async move {
-                job.execute().map_err(|e| match e {
-                    gsk::Error::Cancelled => tr("Операция отменена").into(),
-                    gsk::Error::Timeout { .. } => {
-                        tr("Станок не ответил вовремя. Проверьте адрес, порт и подключение к сети.")
-                            .into()
-                    }
-                    gsk::Error::Verification(_) => {
-                        tr("Содержимое файлов различается. Контрольные суммы SHA-256 не совпали.")
-                            .into()
-                    }
-                    _ if e.is_not_found() => {
-                        tr("Программа не найдена на станке. Обновите каталог или проверьте имя.")
-                            .into()
-                    }
-                    _ => e.to_string(),
-                })
-            },
-            Msg::Finished,
-        )
+        Task::batch([
+            updates,
+            progress::worker(move || {
+                let mut meter = meter;
+                let path = if job.action == Action::Send {
+                    String::new()
+                } else {
+                    job.remote.clone()
+                };
+                Msg::Finished(
+                    job.execute_with_reload(expected.as_deref(), &mut meter, reload)
+                        .map_err(|e| transfer::read_error(&path, e)),
+                )
+            }),
+        ])
     }
     fn finish(&mut self, result: Result<Outcome, String>) -> Task<Msg> {
+        self.progress = None;
         let Some((action, _, title)) = self.busy.take() else {
             return Task::none();
         };
@@ -868,7 +1109,11 @@ impl Studio {
             Ok(Outcome::Catalog(list)) => {
                 self.last_read = Some(chrono::Local::now().format("%H:%M:%S").to_string());
                 self.failed = false;
-                let n = list.len();
+                let n: usize = list
+                    .values()
+                    .filter_map(|s| s.as_ref().ok())
+                    .map(Vec::len)
+                    .sum();
                 self.remote = Some(list);
                 task = self.navigate(Page::Machine);
                 show = false;
@@ -876,7 +1121,11 @@ impl Studio {
             }
             Ok(Outcome::Saved(p, n)) => {
                 let message = format!("{} · {}", p.display(), library::size(n as u64));
-                task = self.open_path(p);
+                task = if self.page == Page::Machine && self.machine_dir != MachineDir::Programs {
+                    self.refresh_meta()
+                } else {
+                    self.open_path(p)
+                };
                 message
             }
             Ok(Outcome::Uploaded(s, path, hash)) => {
@@ -898,6 +1147,12 @@ impl Studio {
                 e
             }
         };
+        if action == Action::Send && self.page == Page::Machine {
+            self.upload = None;
+            self.remote = None;
+            self.last_read = None;
+            task = Task::batch([task, self.reset_rows()]);
+        }
         self.lib.history.insert(
             0,
             Record {
@@ -920,6 +1175,69 @@ impl Studio {
     }
 
     fn update(&mut self, msg: Msg) -> Task<Msg> {
+        if let Msg::Mcp(e) = msg { return self.mcp_event(e); }
+        if let Msg::Changes(e) = msg {return self.change_event(e);}
+        if matches!(msg,Msg::Poll) && self.page==Page::Changes && !self.headless { self.changes.refresh(false); }
+        let task = self.dispatch(msg);
+        if (self.cnc_panel.busy || self.cnc_panel.watch)
+            && (self.page!=Page::Panel || self.editor.active || self.modal!=Dialog::None || self.busy.is_some()) {
+            self.cnc_panel.stop();
+        }
+        if (self.dashboard.busy || self.dashboard.watch)
+            && (self.page != Page::Status
+                || self.editor.active
+                || self.modal != Dialog::None
+                || self.busy.is_some())
+        {
+            self.dashboard.stop();
+        }
+        task
+    }
+    fn dispatch(&mut self, msg: Msg) -> Task<Msg> {
+        use editor::Event as Ed;
+        let free = self.busy.is_none() && self.modal == Dialog::None;
+        match msg {
+            Msg::DismissMenu => {
+                if matches!(self.modal,Dialog::File(_)|Dialog::ProgramMenu(_)){self.modal=Dialog::None;}
+                return Task::none();
+            }
+            Msg::Incoming(files) if files.is_empty() => return Self::bring_forward(),
+            Msg::Incoming(files) => return self.incoming(files),
+            Msg::Ed(Ed::Selected)
+                if self.busy.is_none()
+                    && matches!(self.modal, Dialog::None | Dialog::Code | Dialog::File(_)) =>
+            {
+                return self.editor_event(Ed::Selected);
+            }
+            Msg::Ed(e) if free && (self.editor.active || matches!(e, Ed::New | Ed::Show)) => {
+                return self.editor_event(e);
+            }
+            Msg::Ed(_) => return Task::none(),
+            Msg::Poll if free && !self.editor.waiting.is_empty() && !self.editor.closing => {
+                return self.incoming(vec![]);
+            }
+            Msg::DiskChanges(changes) => {
+                self.editor.finish_poll(changes, free);
+                return Task::none();
+            }
+            Msg::Poll if free && !self.editor.closing => {
+                return Task::batch([self.editor.poll(false), self.scan(false)]);
+            }
+            Msg::Drop(p) if free && self.editor.active => return self.incoming(vec![p]),
+            Msg::Open if free && self.editor.active => return self.editor_event(Ed::Open),
+            Msg::SendSelected if free && self.editor.active => return self.editor_event(Ed::Send),
+            Msg::Search if free && self.editor.active => {
+                return self.editor_event(Ed::Tool(editor::Tool::Find));
+            }
+            Msg::Escape if free && self.editor.active => return self.editor_event(Ed::Back),
+            Msg::Refresh if free && self.editor.active => return self.editor_event(Ed::Check),
+            Msg::Move(..) | Msg::SelectAll | Msg::DialogKey { .. } | Msg::Accept
+                if free && self.editor.active =>
+            {
+                return Task::none();
+            }
+            _ => {}
+        }
         match msg {
             Msg::PanelWidth(side, width, commit) => {
                 self.resize_panel(side, width, commit);
@@ -941,8 +1259,7 @@ impl Studio {
             }
             Msg::Close => {
                 if self.busy.is_none() {
-                    let _ = self.panels.save();
-                    return iced::exit();
+                    return self.editor_event(Ed::Exit);
                 }
                 self.notice = tr("Сначала завершите или отмените передачу").into();
                 return Task::none();
@@ -963,15 +1280,23 @@ impl Studio {
                     .selected()
                     .is_some_and(|item| self.metadata.get(&item.path) != map.get(&item.path));
                 self.metadata = map;
-                if !matches!(self.page, Page::Machine | Page::Data | Page::History) {
+                if !matches!(self.page, Page::Machine | Page::Data | Page::Macros | Page::Changes | Page::Status | Page::Panel | Page::Mcp | Page::History) {
                     let path = self.selected().map(|f| f.path.clone());
                     self.rebuild();
                     self.picked = path.and_then(|p| self.items.iter().position(|f| f.path == p));
+                    if self.picked.is_none() && !self.selection.paths.is_empty() {
+                        let next = self
+                            .items
+                            .iter()
+                            .position(|f| self.selection.paths.contains(&f.path))
+                            .unwrap();
+                        return self.focus_row(next);
+                    }
                     if self.picked.is_none() {
                         if matches!(
                             self.modal,
                             Dialog::Transfer(_)
-                                | Dialog::File
+                                | Dialog::File(_)
                                 | Dialog::Code
                                 | Dialog::Unlink
                                 | Dialog::ChooseFolder
@@ -981,7 +1306,7 @@ impl Studio {
                         return self.pick(0);
                     }
                     if refresh {
-                        return self.pick(self.picked.unwrap());
+                        return self.focus_row(self.picked.unwrap());
                     }
                 }
                 return Task::none();
@@ -992,12 +1317,89 @@ impl Studio {
                 }
                 return Task::none();
             }
+            Msg::Dashboard(e) => return self.dashboard_event(e),
+            Msg::Panel(e) => return self.panel_event(e),
+            Msg::Macro(e) => return self.macro_event(e),
             Msg::Nc(e @ nc::Event::Done(_)) => return self.nc_event(e),
+            Msg::Prepared(id, res) => {
+                if self.modal == Dialog::Batch(id) {
+                    match res {
+                        Ok(plan) => self.batch = Some(plan),
+                        Err(e) => return self.fail(tr("Отправка на станок"), e),
+                    }
+                }
+                return Task::none();
+            }
+            Msg::Bytes(flag, p) => {
+                if self
+                    .busy
+                    .as_ref()
+                    .is_some_and(|(_, active, _)| Arc::ptr_eq(active, &flag))
+                {
+                    self.progress = Some(p)
+                }
+                return Task::none();
+            }
+            Msg::Progress(s) => {
+                if let Some((_, _, title)) = &mut self.busy {
+                    *title = s
+                }
+                return Task::none();
+            }
+            Msg::Verified(path, hash, detail) => {
+                self.sent.insert(path, hash);
+                self.lib.history.insert(
+                    0,
+                    Record {
+                        date: library::now(),
+                        target: format!(
+                            "{} · {}:{}",
+                            self.lib.model, self.lib.net[0], self.lib.net[1]
+                        ),
+                        title: tr("Отправка на станок").into(),
+                        detail,
+                        ok: true,
+                    },
+                );
+                self.lib.history.truncate(150);
+                return Task::none();
+            }
+            Msg::BatchEnd(res) => {
+                if let Some((_, _, title)) = &mut self.busy {
+                    *title = tr("Отправка на станок").into()
+                }
+                return Task::batch([self.finish(res), self.refresh_meta()]);
+            }
+            Msg::DeleteDone(catalog,result) => {
+                self.failed=catalog.is_none();
+                self.last_read=catalog.as_ref().map(|_|chrono::Local::now().format("%H:%M:%S").to_string());
+                self.remote=catalog;
+                let done=self.finish(result);
+                self.rebuild();
+                return Task::batch([done,self.pick(self.items.len())]);
+            }
+            Msg::ProgramDone(result) => return self.program_done(result),
             Msg::Finished(res) => return self.finish(res),
             Msg::Cancel => {
                 if let Some((_, flag, _)) = &self.busy {
                     flag.store(true, Ordering::Relaxed);
                     self.cancelling = true
+                }
+                return Task::none();
+            }
+            Msg::DialogKey { uncaptured_enter } => {
+                if self.busy.is_some() {
+                    return self.update(Msg::Cancel);
+                }
+                if self.modal.dismiss_on_key() {
+                    return self.update(Msg::Back);
+                }
+                if matches!(
+                    self.modal,
+                    Dialog::Transfer(Action::Send) | Dialog::Batch(_)
+                ) || uncaptured_enter
+                {
+                    return self.update(Msg::Accept);
                 }
                 return Task::none();
             }
@@ -1009,34 +1411,92 @@ impl Studio {
             Msg::Nc(e) if self.page == Page::Data && self.modal == Dialog::None => {
                 return self.nc_event(e);
             }
+            Msg::MachineDir(dir) if self.page == Page::Machine && self.modal == Dialog::None => {
+                self.machine_dir = dir;
+                self.query.clear();
+                return self.reset_rows();
+            }
+            Msg::Upload if self.page == Page::Machine && self.modal == Dialog::None => {
+                return self.choose_upload();
+            }
+            Msg::ConfirmData(v) => self.confirm_data = v,
+            Msg::Page(Page::Panel) => {
+                self.dashboard.stop();
+                let open=self.navigate(Page::Panel);
+                return Task::batch([open,self.panel_event(cnc_panel::Event::Read)]);
+            }
+            Msg::Page(Page::Status) => {
+                self.cnc_panel.stop();
+                let open = self.navigate(Page::Status);
+                return Task::batch([open, self.dashboard_event(dashboard::Event::Read)]);
+            }
             Msg::Page(page) => return self.navigate(page),
             Msg::Expand(id) => {
                 if !self.expanded.remove(&id) {
                     self.expanded.insert(id);
                 }
             }
+            Msg::ProgramMenu(i,point) if free && self.page==Page::Machine && self.machine_dir==MachineDir::Programs && !self.editor.active => {
+                let Some(item)=self.items.get(i) else{return Task::none()};
+                if self.selection.paths.contains(&item.path){let _=self.focus_row(i);} else {let _=self.pick(i);}
+                return self.modal(Dialog::ProgramMenu(point));
+            }
+            Msg::ProgramDoubleClick(i) if free && self.page==Page::Machine && self.machine_dir==MachineDir::Programs && !self.editor.active => {
+                let _=self.pick(i);
+                return self.program_action(false);
+            }
+            Msg::ProgramOpen | Msg::ProgramSelect if matches!(self.modal,Dialog::ProgramMenu(_)) => return self.program_action(matches!(msg,Msg::ProgramSelect)),
+            Msg::ProgramDelete if matches!(self.modal,Dialog::ProgramMenu(_)) => {
+                self.modal=Dialog::None;
+                return self.ask_delete(None);
+            }
+            Msg::AskDelete(index) if self.page==Page::Machine && self.modal==Dialog::None && !self.editor.active => return self.ask_delete(index),
+            Msg::DeleteConfirmed => return self.delete_confirmed(),
+            Msg::SendSelected => return self.send_selected(),
+            Msg::SendFolder(id) => return self.send_folder(id),
+            Msg::StartBatch => return self.start_batch(),
+            Msg::Extend(i, c, s) if self.modal == Dialog::None => return self.select_row(i, c, s),
+            Msg::SelectAll
+                if self.modal == Dialog::None
+                    && !self.items.is_empty() =>
+            {
+                self.selection = batch::Selection::default();
+                self.selection.paths = self.items.iter().map(|f| f.path.clone()).collect();
+                if self.picked.is_none() {
+                    return self.focus_row(0);
+                }
+                return Task::none();
+            }
             Msg::Pick(i) => return self.pick(i),
-            Msg::Move(delta) if self.modal == Dialog::None && !self.items.is_empty() => {
+            Msg::Move(delta, mods)
+                if self.modal == Dialog::None
+                    && !self.items.is_empty()
+                    && !mods.alt()
+                    && !mods.logo() =>
+            {
                 let i = self
                     .picked
                     .unwrap_or(0)
                     .saturating_add_signed(delta as isize)
                     .min(self.items.len() - 1);
-                return Task::batch([self.pick(i), self.reveal_selected()]);
+                let task = if mods.control() && !mods.shift() {
+                    self.selection.add_focus(&self.items[i].path);
+                    self.focus_row(i)
+                } else {
+                    self.select_row(i, mods.control(), mods.shift())
+                };
+                return Task::batch([task, self.reveal_selected()]);
             }
-            Msg::More(i) | Msg::Preview(i) => {
-                let mut tasks = vec![];
-                if self.picked != Some(i) {
-                    tasks.push(self.pick(i))
-                }
-                if self.page != Page::Machine {
-                    tasks.push(self.modal(if matches!(msg, Msg::More(_)) {
-                        Dialog::File
-                    } else {
-                        Dialog::Code
-                    }));
-                }
-                return Task::batch(tasks);
+            Msg::More(i, point) if free && self.page != Page::Machine => {
+                let Some(item) = self.items.get(i) else {return Task::none()};
+                let pick = if self.selection.paths.contains(&item.path) && self.selection.paths.len()>1 || self.picked==Some(i) {
+                    Task::none()
+                } else {self.pick(i)};
+                return Task::batch([pick,self.modal(Dialog::File(point))]);
+            }
+            Msg::Preview(i) if free && self.page != Page::Machine => {
+                let pick=if self.picked!=Some(i) || self.selection.paths.len()>1 {self.pick(i)} else {Task::none()};
+                return Task::batch([pick,self.editor_event(Ed::Selected)]);
             }
             Msg::Star(i) => {
                 let Some(item) = self.items.get_mut(i) else {
@@ -1076,9 +1536,18 @@ impl Studio {
                     matches!(s, Sort::Date | Sort::Size)
                 };
                 self.sort = s;
-                return self.reset_rows();
+                let path = self.selected().map(|f| f.path.clone());
+                self.rebuild();
+                self.picked = path.and_then(|p| self.items.iter().position(|f| f.path == p));
+                return self.reveal_selected();
             }
             Msg::Refresh if self.modal == Dialog::None => {
+                if self.page == Page::Panel { return self.panel_event(cnc_panel::Event::Read); }
+                if self.page == Page::Status {
+                    return self.dashboard_event(dashboard::Event::Read);
+                }
+                if self.page == Page::Changes {return self.change_event(changes::Event::Refresh);}
+                if self.page == Page::Macros {return self.macro_event(macros::Event::Read);}
                 if self.page == Page::Data {
                     return self.nc_event(nc::Event::Capture);
                 }
@@ -1086,10 +1555,21 @@ impl Studio {
                     return self.network(Action::List);
                 }
                 self.notice = tr("Обновление файлов").into();
-                return Task::batch([self.refresh_meta(), self.pick(self.picked.unwrap_or(0))]);
+                return Task::batch([
+                    self.refresh_meta(),
+                    self.focus_row(self.picked.unwrap_or(0)),
+                ]);
             }
             Msg::Modal(d) => return self.modal(d),
             Msg::Escape if self.modal == Dialog::None => {
+                if self.page==Page::Changes {self.changes.review=None;return Task::none()}
+                if self.page==Page::Panel && self.cnc_panel.guide {return self.panel_event(cnc_panel::Event::Guide);}
+                if self.page == Page::Status && self.dashboard.guide {
+                    return self.dashboard_event(dashboard::Event::Guide);
+                }
+                if self.selection.paths.len() > 1 {
+                    return self.pick(self.picked.unwrap_or(0));
+                }
                 if !self.query.is_empty() {
                     self.query.clear();
                     return self.reset_rows();
@@ -1105,8 +1585,14 @@ impl Studio {
                 };
             }
             Msg::Input(s) => {
+                // Space confirms sending even if the CNC name field still has focus.
+                if self.modal == Dialog::Transfer(Action::Send)
+                    && s.contains(' ')
+                    && s.replace(' ', "") == self.draft
+                {
+                    return Task::none();
+                }
                 self.draft = s;
-                self.replace = false;
                 self.error.clear()
             }
             Msg::ChooseModel(model) => {
@@ -1119,6 +1605,7 @@ impl Studio {
                 self.error.clear()
             }
             Msg::Replace(v) => self.replace = v,
+            Msg::SkipReload(v) => self.skip_reload = v,
             Msg::WithLadder(v) => self.with_ladder = v,
             Msg::Ladder(project) => {
                 if let Some(id) = self.lib.ensure_ladder(project) {
@@ -1152,16 +1639,8 @@ impl Studio {
                 } else {
                     rfd::FileDialog::new().set_title(tr("Добавить файлы в проект"))
                 };
-                if let Some(files) = picker.pick_files()
-                    && let Some(f) = self.lib.folders.iter_mut().find(|f| f.id == id)
-                {
-                    for p in files {
-                        if !f.files.contains(&p) {
-                            f.files.push(p)
-                        }
-                    }
-                    self.save();
-                    return Task::batch([self.navigate(Page::Folder(id)), self.refresh_meta()]);
+                if let Some(files) = picker.pick_files() {
+                    return self.add_paths(id,files);
                 }
             }
             Msg::Import => {
@@ -1185,6 +1664,7 @@ impl Studio {
             }
             Msg::Drop(path) if self.modal == Dialog::None => return self.open_path(path),
             Msg::Copy | Msg::CopyCode => {
+                if matches!(self.modal,Dialog::File(_)){self.modal=Dialog::None;}
                 let val = if matches!(msg, Msg::CopyCode) {
                     self.preview.as_ref().map(|p| p.code.clone())
                 } else {
@@ -1197,15 +1677,19 @@ impl Studio {
             }
             Msg::Reveal => {
                 self.modal = Dialog::None;
-                if let Some(parent) = self
-                    .selected()
-                    .and_then(|f| f.path.parent())
-                    .filter(|p| p.is_absolute())
-                    && let Err(e) = std::process::Command::new("explorer.exe")
-                        .arg(parent)
-                        .spawn()
-                {
-                    return self.fail(tr("Не удалось открыть папку"), e.to_string());
+                if let Some(item) = self.selected().filter(|f| !f.path.as_os_str().is_empty()) {
+                    let result = std::path::absolute(&item.path).and_then(|path| {
+                        let mut explorer = std::process::Command::new("explorer.exe");
+                        if path.is_file() {
+                            explorer.arg("/select,").arg(&path);
+                        } else {
+                            explorer.arg(path.parent().unwrap_or(&path));
+                        }
+                        explorer.spawn()
+                    });
+                    if let Err(e) = result {
+                        return self.fail(tr("Не удалось открыть папку"), e.to_string());
+                    }
                 }
             }
             Msg::Run(action) => return self.network(action),

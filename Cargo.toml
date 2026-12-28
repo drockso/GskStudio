@@ -1,20 +1,26 @@
 [package]
 name = "gsk-studio"
-version = "0.1.0"
+version = "0.2.14"
 edition = "2024"
 publish = false
 
 [dependencies]
+iced_core = "0.14"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 iced = { version = "0.14", default-features = false, features = ["wgpu", "thread-pool", "advanced", "image-without-codecs", "svg"] }
-gsk = { git = "https://github.com/drockso/gsk-rust.git", rev = "ff059b8ad34b3ded752bc1ae3345eac12bef8241" }
+gsk = { path = "vendor/gsk" }
 tempfile = "3"
 sha2 = "0.10"
 rfd = "0.15"
 encoding_rs = "0.8"
 chrono = "0.4"
 crc32fast = "1"
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json"] }
+tokio = { version = "1", features = ["rt", "net", "time", "sync"] }
+getrandom = "0.3"
+
+iced_runtime = "0.14"
 
 [build-dependencies]
 resvg = { version = "0.45.1", default-features = false }

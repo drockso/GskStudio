@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="GSK Studio" Language="1049" Codepage="1251"
+           Version="$(var.Version)" Manufacturer="drockso"
+           UpgradeCode="0C56383E-8B41-44EB-94F3-1CACBA75F147">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser"
+             InstallPrivileges="limited" Platform="x64" SummaryCodepage="1251" />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" Schedule="afterInstallInitialize"
+        DowngradeErrorMessage="Уже установлена более новая версия GSK Studio." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="Studio.exe" SourceFile="target\installer\studio.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Studio.exe" />
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    <SetProperty Id="ARPINSTALLLOCATION" Value="[INSTALLFOLDER]" After="CostFinalize" Sequence="execute" />
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="UserPrograms" Name="Programs">
+          <Directory Id="INSTALLFOLDER" Name="GSK Studio">
+            <Component Id="Studio" Guid="61F1909D-F574-4DA8-ABC2-FEA1598799ED" Win64="yes">
+              <File Id="StudioExe" Source="target\release\gsk-studio.exe" />
+              <Shortcut Directory="ProgramMenuFolder" Id="StartStudio" Name="GSK Studio" Target="[#StudioExe]" WorkingDirectory="INSTALLFOLDER" Icon="Studio.exe" />
+              <RegistryValue Root="HKCU" Key="Software\drockso\GskStudio" Name="Location" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+              <RemoveFolder Id="RemoveStudioDir" Directory="INSTALLFOLDER" On="uninstall" />
+              <RemoveFolder Id="RemoveEmptyPrograms" Directory="UserPrograms" On="uninstall" />
+            </Component>
+          </Directory>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+    </Directory>
+    <Feature Id="Application" Title="GSK Studio" Level="1">
+      <ComponentRef Id="Studio" />
+    </Feature>
+    <UI>
+      <UIRef Id="WixUI_InstallDir" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="5">NOT Installed AND NOT PATCH</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="5">1</Publish>
+    </UI>
+    <WixVariable Id="WixUIDialogBmp" Value="target\installer\dialog.bmp" />
+    <WixVariable Id="WixUIBannerBmp" Value="target\installer\banner.bmp" />
+  </Product>
+</Wix>

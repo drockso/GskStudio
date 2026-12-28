@@ -1,0 +1,88 @@
+G0	Быстрое перемещение	Rapid positioning	Eilgang	Avance rápido	Déplacement rapide	快速定位
+G1	Линейная интерполяция	Linear interpolation	Linearinterpolation	Interpolación lineal	Interpolation linéaire	直线插补
+G2	Дуга по часовой стрелке	Clockwise arc	Bogen im Uhrzeigersinn	Arco horario	Arc horaire	顺时针圆弧
+G3	Дуга против часовой стрелки	Counterclockwise arc	Bogen gegen Uhrzeigersinn	Arco antihorario	Arc antihoraire	逆时针圆弧
+G4	Выдержка времени	Dwell	Verweilzeit	Pausa	Temporisation	暂停
+G10	Ввод программируемых данных	Programmable data input	Dateneingabe	Entrada de datos	Saisie de données	可编程数据输入
+G11	Конец ввода данных	End data input	Eingabe beenden	Fin de entrada	Fin de saisie	结束数据输入
+G17	Плоскость XY	XY plane	XY-Ebene	Plano XY	Plan XY	XY 平面
+G18	Плоскость ZX	ZX plane	ZX-Ebene	Plano ZX	Plan ZX	ZX 平面
+G19	Плоскость YZ	YZ plane	YZ-Ebene	Plano YZ	Plan YZ	YZ 平面
+G20	Размеры в дюймах	Inches	Zoll	Pulgadas	Pouces	英寸
+G21	Размеры в миллиметрах	Millimetres	Millimeter	Milímetros	Millimètres	毫米
+G28	Возврат в референтную точку	Reference return	Referenzfahrt	Retorno a referencia	Retour référence	返回参考点
+G30	Возврат в дополнительную референтную точку	Additional reference return	Weitere Referenzposition	Referencia adicional	Référence supplémentaire	返回其他参考点
+G40	Отмена коррекции радиуса	Cancel radius compensation	Radiuskorrektur aus	Cancelar compensación de radio	Annuler la correction de rayon	取消半径补偿
+G41	Коррекция радиуса слева	Left radius compensation	Radiuskorrektur links	Compensación izquierda	Correction à gauche	左半径补偿
+G42	Коррекция радиуса справа	Right radius compensation	Radiuskorrektur rechts	Compensación derecha	Correction à droite	右半径补偿
+G43	Коррекция длины со знаком +	Positive length offset	Längenkorrektur +	Compensación de longitud +	Correction de longueur +	正刀长补偿
+G44	Коррекция длины со знаком −	Negative length offset	Längenkorrektur −	Compensación de longitud −	Correction de longueur −	负刀长补偿
+G49	Отмена коррекции длины	Cancel length offset	Längenkorrektur aus	Cancelar compensación de longitud	Annuler la correction de longueur	取消刀长补偿
+G52	Локальная система координат	Local coordinate system	Lokales Koordinatensystem	Coordenadas locales	Repère local	局部坐标系
+G53	Машинные координаты	Machine coordinates	Maschinenkoordinaten	Coordenadas máquina	Coordonnées machine	机床坐标
+G54 G55 G56 G57 G58 G59	Система координат детали	Work coordinate system	Werkstückkoordinaten	Coordenadas de pieza	Repère pièce	工件坐标系
+G65	Вызов макропрограммы	Macro call	Makroaufruf	Llamada de macro	Appel de macro	宏程序调用
+G73	Сверление с дроблением стружки	Chip-breaking drilling	Spanbruchbohren	Taladrado con rompevirutas	Perçage brise-copeaux	高速深孔钻
+G74	Нарезание левой резьбы	Left-hand tapping	Linksgewinde	Roscado izquierdo	Taraudage à gauche	左旋攻丝
+G80	Отмена постоянного цикла	Cancel canned cycle	Zyklus aus	Cancelar ciclo fijo	Annuler le cycle fixe	取消固定循环
+G81	Цикл сверления	Drilling cycle	Bohrzyklus	Taladrado	Perçage	钻孔循环
+G82	Сверление с выдержкой	Drilling with dwell	Bohren mit Verweilzeit	Taladrado con pausa	Perçage temporisé	停留钻孔
+G83	Глубокое сверление с выводом сверла	Peck drilling	Tieflochbohren	Taladrado profundo	Perçage profond	深孔钻
+G84	Нарезание резьбы метчиком	Tapping	Gewindebohren	Roscado	Taraudage	攻丝
+G85 G86 G88 G89	Цикл растачивания	Boring cycle	Ausdrehzyklus	Mandrinado	Alésage	镗孔循环
+G90	Абсолютные координаты	Absolute coordinates	Absolutmaß	Coordenadas absolutas	Coordonnées absolues	绝对坐标
+G91	Координаты в приращениях	Incremental coordinates	Kettenmaß	Coordenadas incrementales	Coordonnées relatives	增量坐标
+G92	Задание текущих координат	Set current coordinates	Koordinaten setzen	Fijar coordenadas	Définir les coordonnées	设置当前位置
+G94 TG98	Подача в минуту	Feed per minute	Vorschub pro Minute	Avance por minuto	Avance par minute	每分钟进给
+G95 TG99	Подача на оборот	Feed per revolution	Vorschub pro Umdrehung	Avance por vuelta	Avance par tour	每转进给
+G98	Возврат на исходный уровень цикла	Return to initial level	Zur Ausgangsebene	Volver al nivel inicial	Retour au niveau initial	返回初始平面
+G99	Возврат на уровень R	Return to R level	Zur R-Ebene	Volver al plano R	Retour au plan R	返回 R 平面
+TG32	Нарезание резьбы	Thread cutting	Gewindedrehen	Roscado	Filetage	螺纹切削
+TG70	Чистовое точение	Finishing cycle	Schlichten	Acabado	Finition	精车
+TG71	Продольная черновая обработка	Rough turning	Längsschruppen	Desbaste longitudinal	Ébauche longitudinale	外圆粗车
+TG72	Поперечная черновая обработка	Rough facing	Planschruppen	Desbaste frontal	Ébauche frontale	端面粗车
+TG73	Повторение контура	Pattern repeating	Konturwiederholung	Repetir perfil	Répétition de profil	轮廓重复
+TG74	Торцевое прерывистое сверление	Face peck drilling	Stirnbohren	Taladrado frontal	Perçage frontal	端面钻孔
+TG75	Прорезание канавок	Grooving	Einstechen	Ranurado	Rainurage	切槽
+TG76 TG92	Цикл нарезания резьбы	Threading cycle	Gewindezyklus	Ciclo de roscado	Cycle de filetage	螺纹循环
+TG90	Цикл продольного точения	Axial turning cycle	Längsdrehzyklus	Cilindrado	Chariotage	轴向车削
+TG94	Цикл подрезки торца	Facing cycle	Plandrehzyklus	Refrentado	Dressage	端面车削
+TG96	Постоянная скорость резания	Constant cutting speed	Konstante Schnittgeschwindigkeit	Velocidad de corte constante	Vitesse de coupe constante	恒线速度
+TG97	Постоянные обороты шпинделя	Constant spindle speed	Konstante Drehzahl	RPM constantes	Régime constant	恒转速
+M0	Останов программы	Program stop	Programmhalt	Parada	Arrêt du programme	程序停止
+M1	Условный останов	Optional stop	Wahlhalt	Parada opcional	Arrêt facultatif	选择停止
+M2	Конец программы	Program end	Programmende	Fin de programa	Fin du programme	程序结束
+M3	Шпиндель по часовой стрелке	Spindle clockwise	Spindel rechts	Husillo horario	Broche sens horaire	主轴正转
+M4	Шпиндель против часовой стрелки	Spindle counterclockwise	Spindel links	Husillo antihorario	Broche sens antihoraire	主轴反转
+M5	Останов шпинделя	Stop spindle	Spindelstopp	Parar husillo	Arrêt broche	主轴停止
+M6	Смена инструмента	Tool change	Werkzeugwechsel	Cambio de herramienta	Changement d’outil	换刀
+M7	Подача тумана СОЖ	Mist coolant	Sprühkühlung	Refrigeración por niebla	Brumisation	雾冷
+M8	Включение СОЖ	Coolant on	Kühlmittel ein	Refrigerante activado	Arrosage activé	冷却开
+M9	Выключение СОЖ	Coolant off	Kühlmittel aus	Refrigerante desactivado	Arrosage coupé	冷却关
+M19	Ориентация шпинделя	Spindle orientation	Spindelorientierung	Orientación del husillo	Orientation de broche	主轴定向
+M30	Конец программы и возврат в начало	End and rewind	Ende und Rücksprung	Fin y rebobinado	Fin et retour au début	结束并返回开头
+M98	Вызов подпрограммы	Subprogram call	Unterprogrammaufruf	Llamar subprograma	Appel de sous-programme	调用子程序
+M99	Возврат из подпрограммы	Subprogram return	Unterprogrammrückkehr	Retorno de subprograma	Retour de sous-programme	子程序返回
+N	Номер кадра	Block number	Satznummer	Número de bloque	Numéro de bloc	程序段号
+O Pcall	Номер программы	Program number	Programmnummer	Número de programa	Numéro de programme	程序号
+T	Выбор инструмента	Tool selection	Werkzeugwahl	Selección de herramienta	Sélection d’outil	选刀
+H	Номер корректора длины	Length offset index	Längenkorrektur-Nr.	Corrector de longitud	Correcteur de longueur	刀长补偿号
+D	Номер корректора радиуса	Radius offset index	Radiuskorrektur-Nr.	Corrector de radio	Correcteur de rayon	半径补偿号
+F	Подача	Feed rate	Vorschub	Avance	Avance	进给速度
+S	Задание скорости шпинделя	Spindle speed setting	Spindeldrehzahl	Velocidad del husillo	Vitesse de broche	主轴速度
+X Y Z A B C U V W	Ось	Axis	Achse	Eje	Axe	轴
+I J K	Смещение центра дуги	Arc centre offset	Kreismittelpunktversatz	Desfase del centro	Décalage du centre	圆心偏移
+Rarc	Радиус дуги	Arc radius	Kreisradius	Radio del arco	Rayon de l’arc	圆弧半径
+Rcycle	Уровень отвода	Retract level	Rückzugsebene	Plano de retirada	Plan de retrait	退刀平面
+Qstep	Глубина шага сверления	Peck depth	Zustelltiefe	Profundidad de paso	Profondeur de passe	每次钻深
+Ptime	Время выдержки	Dwell time	Verweilzeit	Tiempo de pausa	Durée de pause	停留时间
+P Q R L E	Параметр цикла или команды	Cycle or command parameter	Zyklusparameter	Parámetro de ciclo	Paramètre de cycle	循环参数
+#	Макропеременная	Macro variable	Makrovariable	Variable macro	Variable de macro	宏变量
+%	Граница программы	Program delimiter	Programmbegrenzung	Delimitador del programa	Délimiteur de programme	程序分隔符
+/	Пропуск кадра по переключателю	Optional block skip	Satzausblendung	Salto opcional	Saut de bloc	跳段
+GOTO	Переход к кадру	Jump to block	Satzsprung	Saltar a bloque	Saut au bloc	跳转
+IF	Проверка условия	Condition	Bedingung	Condición	Condition	条件
+WHILE	Цикл по условию	While loop	Schleife	Bucle	Boucle	条件循环
+DO END	Граница цикла	Loop boundary	Schleifengrenze	Límite del bucle	Limite de boucle	循环边界
+?	Уточните по руководству станка	Check machine manual	Maschinenhandbuch prüfen	Consultar manual	Consulter le manuel	请查阅机床手册
+note	Комментарий	Comment	Kommentar	Comentario	Commentaire	注释

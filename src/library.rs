@@ -9,11 +9,21 @@ use std::{
     path::{Path, PathBuf},
 };
 
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Library {
     #[serde(default)]
     pub model: crate::Model,
     pub net: [String; 3],
+    #[serde(default)]
+    pub macro_modbus: bool,
+    #[serde(default)]
+    pub mcp_enabled: bool,
+    #[serde(default)]
+    pub mcp_cnc_write: bool,
+    #[serde(default)]
+    pub mcp_data_write: bool,
+    #[serde(default)]
+    pub mcp_port: Option<u16>,
     pub folders: Vec<Folder>,
     pub stars: HashSet<PathBuf>,
     pub history: Vec<Record>,
@@ -26,7 +36,7 @@ pub struct Record {
     pub detail: String,
     pub ok: bool,
 }
-#[derive(Serialize, Deserialize, Default)]
+#[derive(Clone, Serialize, Deserialize, Default)]
 pub struct Folder {
     pub id: usize,
     pub parent: usize,

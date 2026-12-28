@@ -1,0 +1,6 @@
+# Library subset of drockso/gsk-rust ff059b8, extended with Client::delete_file
+[package]
+name = "gsk"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"

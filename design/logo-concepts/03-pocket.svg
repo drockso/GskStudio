@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 42">
+  <defs>
+    <linearGradient id="alloy" x1="0.3" y1="0" x2="0.7" y2="1">
+      <stop offset="0" stop-color="#d6d1ff"/>
+      <stop offset="0.5" stop-color="#a599ff"/>
+      <stop offset="1" stop-color="#775dff"/>
+    </linearGradient>
+    <linearGradient id="left" x1="0.8" y1="0" x2="0.1" y2="1">
+      <stop offset="0" stop-color="#8064ff"/>
+      <stop offset="1" stop-color="#4d36c9"/>
+    </linearGradient>
+    <linearGradient id="right" x1="0" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#6750ed"/>
+      <stop offset="1" stop-color="#4432aa"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(0 1) scale(.4)">
+    <path d="M5 46.4 50 72.35 50 98 5 72Z" fill="url(#left)"/>
+    <path d="M50 72.35 95 46.4V72L50 98Z" fill="url(#right)"/>
+    <path d="M19 37.22 50 19.32V27.4L26 41.26Z" fill="url(#right)"/>
+    <path d="M50 19.32 65 27.98 58 32.02 50 27.4Z" fill="url(#left)"/>
+    <path d="M50 2 80 19.32 65 27.98 50 19.32 19 37.22 50 55.12 65 46.46 53 39.53 68 30.87 95 46.46 50 72.44 5 46.46V27.98Z" fill="url(#alloy)"/>
+  </g>
+</svg>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 42">
+  <defs>
+    <linearGradient id="alloy" x1="0.3" y1="0" x2="0.7" y2="1">
+      <stop offset="0" stop-color="#d6d1ff"/>
+      <stop offset="0.5" stop-color="#a599ff"/>
+      <stop offset="1" stop-color="#775dff"/>
+    </linearGradient>
+    <linearGradient id="mint" x1="0" y1="0.1" x2="0.4" y2="1">
+      <stop offset="0" stop-color="#bbfff5"/>
+      <stop offset="1" stop-color="#40decf"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(0 1) scale(.4)">
+    <path d="M32 4V26L23 35V65L35 77H65L77 65V59H66V41H96V71L71 96H29L4 71V32Z M66 4H72L95 27 80 36 66 22Z" fill="url(#alloy)"/>
+    <path d="M39 4H59V23L39 37ZM59 30V44L39 58V44ZM59 51V68H39V65Z" fill="url(#mint)"/>
+  </g>
+</svg>

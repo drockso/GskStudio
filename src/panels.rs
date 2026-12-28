@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 pub enum Side {
     Projects,
     Preview,
+    Outline,
 }
 
 #[derive(Clone, Copy, Default, Serialize, Deserialize)]
@@ -21,6 +22,8 @@ pub enum Side {
 pub struct Panels {
     left: Option<f32>,
     right: Option<f32>,
+    outline: Option<f32>,
+    pub hide_comments: bool,
     normal_size: Option<[f32; 2]>,
     pub maximized: bool,
 }
@@ -77,10 +80,17 @@ impl Panels {
             .clamp(RIGHT_MIN, (max - left).max(RIGHT_MIN));
         (left, right)
     }
+    fn limit_outline(w: f32, width: f32) -> f32 {
+        width.round().clamp(220., (w - GUTTER - 480.).max(220.))
+    }
+    pub fn outline_width(&self, w: f32) -> f32 {
+        Self::limit_outline(w, self.outline.unwrap_or(222.))
+    }
     fn change(&mut self, w: f32, side: Side, desired: Option<f32>) {
         let (left, right) = self.widths(w);
         let max = w - MARGINS - TABLE_MIN;
         match side {
+            Side::Outline => self.outline = desired.map(|width| Self::limit_outline(w, width)),
             Side::Projects => {
                 self.left = desired.map(|n| {
                     n.round()
@@ -107,15 +117,15 @@ impl Studio {
     }
     pub fn resize_panel(&mut self, side: Side, width: Option<f32>, commit: bool) {
         self.panels.change(self.width, side, width);
-        if commit && let Err(e) = self.panels.save() {
+        if !self.headless && commit && let Err(e) = self.panels.save() {
             self.notice = crate::i18n::render("Не удалось сохранить ширину панелей. {e}", &[&e])
         }
     }
     pub fn divider(&self, side: Side) -> El<'static> {
-        let width = if side == Side::Projects {
-            self.sidebar_width()
-        } else {
-            self.inspector_width()
+        let width = match side {
+            Side::Projects => self.sidebar_width(),
+            Side::Preview => self.inspector_width(),
+            Side::Outline => self.panels.outline_width(self.width),
         };
         El::new(Divider { side, width })
     }
@@ -280,6 +290,21 @@ mod tests {
         assert!(!restored.maximized);
         assert_eq!(restored.window_size(), MIN_SIZE);
         assert_eq!(restored.widths(normal.width), (300., 520.));
+    }
+    #[test]
+    fn outline_settings() {
+        let mut p: Panels = serde_json::from_str("{}").unwrap();
+        assert!(!p.hide_comments);
+        p.hide_comments = true;
+        p.change(1440., Side::Outline, Some(710.));
+        let mut saved: Panels = serde_json::from_slice(&serde_json::to_vec(&p).unwrap()).unwrap();
+        assert!(saved.hide_comments);
+        assert_eq!(saved.outline_width(1060.), 562.);
+        assert_eq!(saved.outline_width(1440.), 710.);
+        saved.change(1440., Side::Outline, Some(-100.));
+        assert_eq!(saved.outline_width(1440.), 220.);
+        saved.change(1440., Side::Outline, None);
+        assert_eq!(saved.outline_width(1440.), 222.);
     }
     #[test]
     fn sizing() {
