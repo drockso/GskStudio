@@ -1,0 +1,273 @@
+use super::*;
+use std::io::{self, Read, Write};
+use std::net::Ipv4Addr;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Bank {
+    #[default]
+    K,
+    D,
+    T,
+    C,
+}
+
+impl Bank {
+    pub const ALL: [Self; 4] = [Self::K, Self::D, Self::T, Self::C];
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::K => "K",
+            Self::D => "D",
+            Self::T => "T",
+            Self::C => "C",
+        }
+    }
+    // Limit this view to the 980MDi parameter screen's index ranges.
+    // The Modbus table names T and C, without guaranteeing DT/DC presets.
+    pub fn last(self) -> u16 {
+        match self {
+            Self::K => 79,
+            Self::D => 999,
+            Self::T | Self::C => 199,
+        }
+    }
+    pub fn source(self) -> &'static str {
+        if self == Self::K {
+            "GSKRM"
+        } else {
+            "Modbus TCP"
+        }
+    }
+    pub fn address(self, n: u16) -> String {
+        let width = if matches!(self, Self::T | Self::C) {
+            3
+        } else {
+            4
+        };
+        format!("{}{n:0width$}", self.code())
+    }
+    pub fn read(
+        self,
+        ip: Ipv4Addr,
+        model: Model,
+        first: u16,
+        last: u16,
+        cancel: impl Fn() -> bool,
+    ) -> Result<Vec<i32>, String> {
+        if model != Model::Mdi {
+            return Err(format!("PLC · {model} · GSK980MDi"));
+        }
+        if first > last || last > self.last() {
+            return Err(format!(
+                "PLC · {}–{}",
+                self.address(0),
+                self.address(self.last())
+            ));
+        }
+        if cancel() {
+            return Err(tr("Операция отменена").into());
+        }
+        if self == Self::K {
+            let mut reader = gskrm::Reader::connect(ip).map_err(|e| e.to_string())?;
+            let data = gskrm::telemetry::Monitor::default()
+                .plc_k(&mut reader, &cancel)
+                .map_err(|e| e.to_string())?;
+            return Ok(data[first as usize..=last as usize]
+                .iter()
+                .copied()
+                .map(i32::from)
+                .collect());
+        }
+        let _turn = crate::device::enter(ip);
+        if cancel() {
+            return Err(tr("Операция отменена").into());
+        }
+        let mut stream = macros::modbus_connection(ip).map_err(|e| format!("{ip}:502 · {e}"))?;
+        self.read_words(&mut stream, first, last, &cancel)
+            .map_err(|e| e.to_string())
+    }
+    fn read_words(
+        self,
+        s: &mut (impl Read + Write),
+        first: u16,
+        last: u16,
+        cancel: &impl Fn() -> bool,
+    ) -> io::Result<Vec<i32>> {
+        let base = match self {
+            Self::D => 0,
+            Self::T => 20000,
+            Self::C => 21000,
+            Self::K => return Err(io::ErrorKind::InvalidInput.into()),
+        };
+        gskrm::model_name(&macros::registers(s, 1, 63000, 9)?)?;
+        let mut result = Vec::new();
+        for (i, n) in (first..=last).step_by(25).enumerate() {
+            if cancel() {
+                return Err(io::ErrorKind::Interrupted.into());
+            }
+            let count = (last - n + 1).min(25);
+            let block = macros::registers(s, 2 + i as u8, base + 2 * n, (count * 2) as u8)
+                .map_err(|e| {
+                    io::Error::new(
+                        e.kind(),
+                        format!("{}–{} · {e}", self.address(n), self.address(n + count - 1)),
+                    )
+                })?;
+            // Each pair uses the same low-word-first layout as the macro table.
+            result.extend(
+                block
+                    .chunks_exact(4)
+                    .map(|p| i32::from_be_bytes([p[2], p[3], p[0], p[1]])),
+            );
+        }
+        Ok(result)
+    }
+}
+
+#[derive(Default)]
+pub struct Panel {
+    pub bank: Bank,
+    pub samples: [Option<(String, Vec<i32>)>; 4],
+    pub error: Option<String>,
+    pub query: String,
+    pub nonzero: bool,
+    pub page: usize,
+}
+
+#[derive(Clone, Debug)]
+pub enum Event {
+    Bank(Bank),
+    Query(String),
+    Nonzero,
+    Page(usize),
+    Read,
+    Done(Bank, Result<Vec<i32>, String>),
+}
+impl Studio {
+    pub fn plc_event(&mut self, e: Event) -> Task<Msg> {
+        let p = &mut self.workspace.plc;
+        match e {
+            Event::Done(bank, result) => {
+                self.busy = None;
+                self.cancelling = false;
+                match result {
+                    Ok(values) => p.samples[bank as usize] = Some((library::now(), values)),
+                    Err(err) => p.error = Some(err),
+                }
+            }
+            _ if self.page != Page::Plc || self.busy.is_some() || self.modal != Dialog::None => {
+                return Task::none();
+            }
+            Event::Bank(b) => {
+                p.bank = b;
+                p.query.clear();
+                p.error = None;
+            }
+            Event::Query(s) => p.query = s,
+            Event::Nonzero => p.nonzero = !p.nonzero,
+            Event::Page(n) => {
+                p.page = n;
+                return scroll("plc-table", 0.);
+            }
+            Event::Read => {
+                let bank = p.bank;
+                p.samples[bank as usize] = None;
+                p.error = None;
+                let ip = match config(&self.lib.net) {
+                    Ok(c) => c.address,
+                    Err(e) => {
+                        p.error = Some(e);
+                        return Task::none();
+                    }
+                };
+                let model = self.lib.model;
+                let flag = Arc::new(AtomicBool::new(false));
+                self.busy = Some((
+                    Action::Stat,
+                    flag.clone(),
+                    format!(
+                        "{} · {} · {}",
+                        tr("Параметры PLC"),
+                        bank.code(),
+                        bank.source()
+                    ),
+                ));
+                return progress::worker(move || {
+                    let data =
+                        bank.read(ip, model, 0, bank.last(), || flag.load(Ordering::Relaxed));
+                    Msg::Workspace(Route::Plc(Event::Done(bank, data)))
+                });
+            }
+        }
+        p.page = 0;
+        scroll("plc-table", 0.)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[derive(Default)]
+    struct Mock {
+        input: io::Cursor<Vec<u8>>,
+        requests: Vec<u8>,
+    }
+    impl Read for Mock {
+        fn read(&mut self, b: &mut [u8]) -> io::Result<usize> {
+            self.input.read(b)
+        }
+    }
+    impl Write for Mock {
+        fn write(&mut self, b: &[u8]) -> io::Result<usize> {
+            self.requests.extend_from_slice(b);
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    fn mock() -> Mock {
+        let mut d = vec![0, 1, 0, 0, 0, 21, 1, 3, 18];
+        d.extend(b"GSK980MDi");
+        d.resize(27, 0);
+        d.extend([0, 2, 0, 0, 0, 103, 1, 3, 100]);
+        d.extend([0x56, 0x78, 0x12, 0x34]);
+        d.extend([0; 96]);
+        d.extend([0, 3, 0, 0, 0, 7, 1, 3, 4, 0xff, 0xfe, 0xff, 0xff]);
+        Mock {
+            input: io::Cursor::new(d),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn register_addresses_and_block_boundary() {
+        for (bank, base) in [(Bank::D, 0u16), (Bank::T, 20000), (Bank::C, 21000)] {
+            let mut s = mock();
+            let rows = bank.read_words(&mut s, 16, 41, &|| false).unwrap();
+            assert_eq!(rows.len(), 26);
+            assert_eq!((rows[0], rows[24], rows[25]), (0x12345678, 0, -2));
+            assert_eq!(s.requests.len(), 36);
+            for (packet, address, count) in [(12, base + 32, 50), (24, base + 82, 2)] {
+                let [hi, lo] = address.to_be_bytes();
+                assert_eq!(
+                    &s.requests[packet + 6..packet + 12],
+                    &[1, 3, hi, lo, 0, count]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn invalid_or_cancelled_read_does_not_return_partial_table() {
+        let mut s = mock();
+        s.input.get_mut().pop();
+        assert!(Bank::D.read_words(&mut s, 0, 25, &|| false).is_err());
+        let mut s = mock();
+        assert!(Bank::D.read_words(&mut s, 0, 25, &|| true).is_err());
+        assert_eq!(s.requests.len(), 12);
+        let mut s = mock();
+        s.input.get_mut()[12] = b'8';
+        assert!(Bank::T.read_words(&mut s, 0, 25, &|| false).is_err());
+        assert_eq!(s.requests.len(), 12);
+    }
+}

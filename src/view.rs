@@ -7,6 +7,8 @@ mod mcp_view;
 mod changes_view;
 #[path="workspace_view.rs"]
 mod workspace_view;
+#[path="plc_view.rs"]
+mod plc_view;
 use iced::{
     Border, Center, Color, Fill, Length, Shadow, Vector, color, font,
     widget::{
@@ -353,7 +355,7 @@ impl Studio {
             ("library",tr("Файлы"),files,Msg::Workspace(Files)),
             ("code",tr("Редактор"),false,Msg::Ed(editor::Event::Show)),
             ("pulse",tr("Мониторинг"),matches!(self.page,Page::Status|Page::Panel),Msg::Workspace(Monitor(dashboard::Section::Overview))),
-            ("settings",tr("Наладка"),matches!(self.page,Page::Changes|Page::Macros|Page::Data),Msg::Workspace(Setup(gskrm::data::Kind::SetParamValue,None))),
+            ("settings",tr("Наладка"),matches!(self.page,Page::Changes|Page::Macros|Page::Plc|Page::Data),Msg::Workspace(Setup(gskrm::data::Kind::SetParamValue,None))),
             ("history",tr("Журнал"),self.page==Page::History,Msg::Page(Page::History))
         ] {
             let c=if on {WHITE}else{PALE};
@@ -531,7 +533,7 @@ impl Studio {
         if self.favorites_active() && self.workspace.matching_files > 0 {
             let shown = crate::i18n::render("{shown} из {total}", &[&count, &self.workspace.matching_files]);
             title = title.push(badge(shown, VIOLET, color!(0xe9e6ff)));
-        } else if !matches!(self.page,Page::Macros|Page::Status|Page::Panel|Page::Mcp|Page::Changes|Page::History) {
+        } else if !matches!(self.page,Page::Macros|Page::Plc|Page::Status|Page::Panel|Page::Mcp|Page::Changes|Page::History) {
             title = title.push(badge(count.to_string(), VIOLET, color!(0xe9e6ff)));
         }
         if let Page::Folder(i) = self.page {
@@ -568,7 +570,7 @@ impl Studio {
                     ))
                     .push(small("settings", tr("Настройки"), Msg::Modal(Dialog::Settings), false));
             }
-            Page::Macros | Page::Changes => {title = title.push(small("settings",tr("Настройки"),Msg::Modal(Dialog::Settings),false));}
+            Page::Macros | Page::Plc | Page::Changes => {title = title.push(small("settings",tr("Настройки"),Msg::Modal(Dialog::Settings),false));}
             Page::Data => {
                 title = title
                     .push(small(
@@ -1236,6 +1238,8 @@ impl Studio {
             self.status_view()
         } else if self.page == Page::Changes {
             self.changes_view()
+        } else if self.page == Page::Plc {
+            self.plc_view()
         } else if self.page == Page::Macros {
             self.macro_view()
         } else if self.page == Page::History {

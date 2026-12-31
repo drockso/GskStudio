@@ -567,7 +567,7 @@ fn field_name(field: crate::gskrm::telemetry::Field) -> &'static str {
         PitchCount | Pitch(_) => tr("Компенсация шага"),
         Param(..) => tr("Параметр ЧПУ"),
         Diagnostic(..) => tr("Диагностический номер"),
-        Plc(..) | PanelBank(_) => tr("Регистр PLC"),
+        Plc(..) | PlcK | PanelBank(_) => tr("Регистр PLC"),
     }
 }
 
@@ -1008,6 +1008,8 @@ fn dashboard_preview() {
         ("changestallother",1400,1150),
         ("changescompact",1060,660),
         ("tools",1060,660),
+        ("plc",1060,660),
+        ("plct",1060,660),
         ("journal",1060,660),
         ("macros",1060,660),
         ("settings",1060,660),
@@ -1112,6 +1114,13 @@ fn dashboard_preview() {
                 app.workspace.tool=Some((1..=32).map(|number| workspace::ToolRow{
                     number,group:None,values:if number==3 {["102.287","0.001","1.2","-0.01"]} else {["0","0","0","0"]}.map(str::to_string).to_vec(),at:"18:54:01".into()
                 }).collect());
+            }
+            "plc" | "plct" => {
+                app.page = Page::Plc;
+                app.lib.model = Model::Mdi;
+                let b = if name=="plc" {crate::plc::Bank::K} else {crate::plc::Bank::T};
+                app.workspace.plc.bank = b;
+                app.workspace.plc.samples[b as usize] = Some(("12:20:00".into(),(0..=b.last()).map(|i|i32::from(i)*5%256).collect()));
             }
             "journal"=>app.page=Page::History,
             "macros"=>{

@@ -45,6 +45,9 @@ class RM(socketserver.TCPServer):
     def dispatch(self, op, args):
         if op in (0x20,0x12):
             return 0, struct.pack("<H",len(self.program))+self.program
+        if op == 0xa5:
+            assert args == struct.pack("<HHH", ord("K"), 0, 80)
+            return 0, args + bytes(11) + bytes([96, 128]) + bytes(67) + bytes([167])
         if op == 0xa8:
             assert args==b"O0001.CNC"
             self.program=args

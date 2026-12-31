@@ -17,6 +17,7 @@ mod library;
 mod monitor;
 mod nc;
 mod macros;
+mod plc;
 pub mod gskrm;
 mod panels;
 mod progress;
@@ -133,6 +134,7 @@ enum Page {
     Machine,
     Data,
     Macros,
+    Plc,
     Changes,
     Status,
     Panel,
@@ -544,7 +546,7 @@ impl Studio {
         match self.page {
             Page::All | Page::Stars => tr("Файлы"),
             Page::Folder(i) => self.label(i),
-            Page::Data | Page::Macros | Page::Changes => tr("Наладка"),
+            Page::Data | Page::Macros | Page::Plc | Page::Changes => tr("Наладка"),
             Page::Status | Page::Panel => tr("Мониторинг"),
             Page::Mcp => tr("MCP Сервер"),
             Page::Machine => tr("Файлы"),
@@ -617,7 +619,7 @@ impl Studio {
                     }
                 }
             }
-            Page::Data | Page::Macros | Page::Changes | Page::Status | Page::Panel | Page::Mcp | Page::History => {}
+            Page::Data | Page::Macros | Page::Plc | Page::Changes | Page::Status | Page::Panel | Page::Mcp | Page::History => {}
             _ => {
                 let parent = self.current_folder();
                 for f in &self.lib.folders {
@@ -862,6 +864,8 @@ impl Studio {
                         || self.lib.net[..2] != net[..2];
                     self.changes.reset_connection();
                     self.workspace.tool=None;
+                    self.workspace.plc=Default::default();
+                    if self.page==Page::Plc && self.model!=Model::Mdi {self.page=Page::Changes;}
                     self.workspace.cnc_selection=Default::default();
                     self.macros.invalidate();
                     self.dashboard.reset();
@@ -1226,7 +1230,7 @@ impl Studio {
         use editor::Event as Ed;
         let free = self.busy.is_none() && self.modal == Dialog::None;
         match msg {
-            Msg::Workspace(r) if free || self.modal==Dialog::Settings || matches!(r,Route::ToolDone(_) | Route::ToolProgress(..)) => return self.route(r),
+            Msg::Workspace(r) if free || self.modal==Dialog::Settings || matches!(r,Route::ToolDone(_) | Route::ToolProgress(..) | Route::Plc(plc::Event::Done(..))) => return self.route(r),
             Msg::Workspace(_) => return Task::none(),
             Msg::DismissMenu => {
                 if matches!(self.modal,Dialog::File(_)|Dialog::ProgramMenu(_)){self.modal=Dialog::None;}
@@ -1311,7 +1315,7 @@ impl Studio {
                     .selected()
                     .is_some_and(|item| self.metadata.get(&item.path) != map.get(&item.path));
                 self.metadata = map;
-                if !matches!(self.page, Page::Machine | Page::Data | Page::Macros | Page::Changes | Page::Status | Page::Panel | Page::Mcp | Page::History) {
+                if !matches!(self.page, Page::Machine | Page::Data | Page::Macros | Page::Plc | Page::Changes | Page::Status | Page::Panel | Page::Mcp | Page::History) {
                     let path = self.selected().map(|f| f.path.clone());
                     self.rebuild();
                     self.picked = path.and_then(|p| self.items.iter().position(|f| f.path == p));
@@ -1587,6 +1591,7 @@ impl Studio {
                     if self.changes.review.is_some(){return Task::none()}
                     return if self.changes.kind.column().is_some(){self.route(Route::ReadTool)}else{self.change_event(changes::Event::Read)}
                 }
+                if self.page == Page::Plc {return self.plc_event(plc::Event::Read);}
                 if self.page == Page::Macros {return self.macro_event(macros::Event::Read);}
                 if self.page == Page::Data {
                     return self.nc_event(nc::Event::Capture);

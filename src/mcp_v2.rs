@@ -145,8 +145,8 @@ const SPECS: &[(&str, &str, &str, &str)] = &[
     (
         "cnc_read",
         "kind",
-        "number axis index group tool_index from to protocol range hide_empty",
-        "parameter: number and axis. macro: from/to or range=all|system, poll job_status. tool_offset: optional number. tool_life: group, optional tool_index. Omit the index to read the entire table. pitch: index.",
+        "number axis index group tool_index from to protocol range hide_empty bank nonzero",
+        "parameter: number and axis. macro: from/to or range=all|system, poll job_status. tool_offset: optional number. tool_life: group, optional tool_index. Omit the index to read the entire table. pitch: index. plc_parameters: read-only 980MDi, bank K (0-79, GSKRM), D (0-999), T or C (0-199, Modbus). Optional inclusive from/to and nonzero filter. T/C are not verified DT/DC presets.",
     ),
     (
         "parameter_lookup",
@@ -231,6 +231,7 @@ fn choices(tool: &str, k: &str) -> &'static str {
     match k {
         "location" => "pc cnc",
         "directory" => "programs system ladder",
+        "bank" => "K D T C",
         "protocol" => "gskrm modbus",
         "scope" => "active history",
         "stream" => "status panel",
@@ -245,7 +246,7 @@ fn choices(tool: &str, k: &str) -> &'static str {
         "kind" => match tool {
             "history_list" => "all transfer change",
             "diagnostic_read" => "diagnostic plc",
-            "cnc_read" => "parameter macro tool_offset tool_life pitch",
+            "cnc_read" => "parameter macro tool_offset tool_life pitch plc_parameters",
             _ => "parameter macro tool_offset pitch",
         },
         _ => "",
@@ -584,7 +585,7 @@ impl Api {
         match name {
             "capabilities" => {
                 return Ok(
-                    json!({"api":2,"model":s.lib.model.name(),"ip":s.lib.net[0],"port":s.lib.net[1],"permissions":{"files":s.file_permission(),"data":scope.enabled()},"supported_operations":{"panel":mdi,"gskrm_parameters":s.lib.model.check_network().is_ok(),"mdi_data":mdi,"snapshots":s.lib.model.files()},"active_job":self.running.as_ref().map(|j|&j.id),"language":Language::active().code()}),
+                    json!({"api":2,"model":s.lib.model.name(),"ip":s.lib.net[0],"port":s.lib.net[1],"permissions":{"files":s.file_permission(),"data":scope.enabled()},"supported_operations":{"panel":mdi,"plc_parameters":mdi,"gskrm_parameters":s.lib.model.check_network().is_ok(),"mdi_data":mdi,"snapshots":s.lib.model.files()},"active_job":self.running.as_ref().map(|j|&j.id),"language":Language::active().code()}),
                 );
             }
             "parameter_lookup" => {
@@ -621,6 +622,32 @@ impl Api {
             "session_settings" => {
                 Language::parse(a["language"].as_str().unwrap()).activate_local();
                 return Ok(json!({"language":Language::active().code()}));
+            }
+            "cnc_read" if a["kind"] == "plc_parameters" => {
+                use crate::plc::Bank;
+                only(a, "kind bank from to nonzero")?;
+                let bank = Bank::ALL.into_iter().find(|b| a["bank"] == b.code()).ok_or("Missing PLC bank")?;
+                let first = a["from"].as_u64().unwrap_or(0) as u16;
+                let last = a["to"].as_u64().map_or(bank.last(), |n| n as u16);
+                let ip = config(&s.lib.net)?.address;
+                let data = bank.read(ip, s.lib.model, first, last, || !connected())?;
+                let rows = (first..=last).zip(data)
+                    .filter(|(_, v)| *v != 0 || a["nonzero"] != true)
+                    .map(|(index, v)| {
+                        let mut row = json!({"address":bank.address(index),"index":index,"value":v});
+                        if bank == Bank::K {
+                            row["bits_7_to_0"] = json!(format!("{v:08b}"));
+                        } else {
+                            row["hex"] = json!(format!("0x{v:08X}"));
+                        }
+                        row
+                    }).collect::<Vec<_>>();
+                let mut out = json!({"bank":bank.code(),"source":bank.source(),"from":first,"to":last,
+                    "at":library::now(),"ip":ip,"total":rows.len(),"rows":rows});
+                if matches!(bank, Bank::T | Bank::C) {
+                    out["preset_mapping_verified"] = json!(false);
+                }
+                return Ok(out);
             }
             "cnc_read" if matches!(a["kind"].as_str(), Some("tool_offset" | "tool_life")) => {
                 let life = a["kind"] == "tool_life";

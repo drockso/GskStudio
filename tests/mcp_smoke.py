@@ -247,7 +247,11 @@ def run(host, tmp, cnc):
         call("dialog", "dismiss")
         endpoint="/mcp"
         request("ping", status=401, token="wrong")
-        names={tool["name"] for tool in request("tools/list")["tools"]}
+        schemas = {tool["name"]: tool["inputSchema"]["properties"] for tool in request("tools/list")["tools"]}
+        names = set(schemas)
+        assert set(schemas["cnc_read"]["bank"]["enum"]) == {"K","D","T","C"}
+        assert "plc_parameters" in schemas["cnc_read"]["kind"]["enum"]
+        assert "plc_parameters" not in schemas["change_plan"]["kind"]["enum"]
         assert {"cnc_read","upload_plan","confirm","history_list"} <= names
         assert not {"navigate","dialog","studio_state","editor","dashboard"} & names
         assert call("capabilities")["api"]==2
@@ -331,6 +335,17 @@ def run(host, tmp, cnc):
             try:
                 macros=job(call("cnc_read",kind="macro",protocol="gskrm",**{"from":500,"to":500}))
                 assert macros["values"][0]["number"]==500 and macros["values"][0]["value"]==2.5
+                plc = dict(kind="plc_parameters", bank="K")
+                bits = call("cnc_read", **plc)
+                assert bits["source"] == "GSKRM" and bits["total"] == 80
+                assert bits["rows"][11]["address"] == "K0011" and bits["rows"][11]["bits_7_to_0"] == "01100000"
+                assert bits["rows"][-1]["value"] == 0
+                subset = call("cnc_read", **plc, **{"from": 12, "to": 15, "nonzero": True})
+                assert subset["total"] == 1 and subset["rows"][0]["value"] == 128
+                call("cnc_read", **plc, to=80, fail=True)
+                call("cnc_read", kind="plc_parameters", fail=True)
+                call("cnc_read", **plc, number=1, fail=True)
+                assert call("capabilities")["supported_operations"]["plc_parameters"]
                 param=dict(kind="parameter",number=777,axis=2)
                 assert call("cnc_read",**param)["bits_7_to_0"]=="00000111"
                 assert call("cnc_read",kind="pitch",index=2)["current"]==42

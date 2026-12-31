@@ -76,7 +76,7 @@ impl Studio {
                     tabs.push(space::horizontal())
                         .push(badge(tr("Только чтение"), GREEN, WHITE));
             }
-            Page::Changes | Page::Macros | Page::Data => {
+            Page::Changes | Page::Macros | Page::Plc | Page::Data => {
                 let k = self.changes.kind;
                 let edit = p == Page::Changes;
                 for (name, on, msg) in [
@@ -84,6 +84,11 @@ impl Studio {
                         tr("Параметры ЧПУ"),
                         edit && k.parameter(),
                         go(R::Setup(Kind::SetParamValue, None)),
+                    ),
+                    (
+                        tr("Параметры PLC"),
+                        p == Page::Plc,
+                        Msg::Page(Page::Plc),
                     ),
                     (
                         tr("Макропеременные"),
@@ -102,8 +107,12 @@ impl Studio {
                     ),
                     (tr("Снимки"), p == Page::Data, Msg::Page(Page::Data)),
                 ] {
+                    if matches!(msg, Msg::Page(Page::Plc)) && self.lib.model != Model::Mdi {
+                        continue;
+                    }
                     tabs = tabs.push(chip(name, on, msg));
                 }
+                return tabs.wrap().into();
             }
             Page::History => {
                 for (i, s) in [

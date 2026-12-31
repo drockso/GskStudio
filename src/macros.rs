@@ -284,7 +284,7 @@ fn invalid(s: impl Into<String>) -> io::Error {
 }
 
 // FC03 only. Register numbers in the GSK table start at 1.
-fn registers(s: &mut (impl Read + Write), tid: u8, address: u16, count: u8) -> io::Result<Vec<u8>> {
+pub(crate) fn registers(s: &mut (impl Read + Write), tid: u8, address: u16, count: u8) -> io::Result<Vec<u8>> {
     let [hi, lo] = address.to_be_bytes();
     s.write_all(&[0, tid, 0, 0, 0, 6, 1, 3, hi, lo, 0, count])?;
     let mut h = [0; 9];
@@ -303,16 +303,20 @@ fn registers(s: &mut (impl Read + Write), tid: u8, address: u16, count: u8) -> i
     Ok(data)
 }
 fn modbus(ip: Ipv4Addr, first: u16, last: u16, job: &Job) -> io::Result<(String, Values)> {
+    let _turn=crate::device::enter(ip);
+    job.check()?;
+    let mut s = modbus_connection(ip)?;
+    read_modbus(&mut s, first, last, job)
+}
+pub(crate) fn modbus_connection(ip: Ipv4Addr) -> io::Result<TcpStream> {
     let timeout = Duration::from_secs(3);
     if ip.is_multicast() || ip.is_broadcast() || ip.is_unspecified() {
         return Err(invalid("IPv4"));
     }
-    let _turn=crate::device::enter(ip);
-    job.check()?;
-    let mut s = TcpStream::connect_timeout(&SocketAddr::from((ip, 502)), timeout)?;
+    let s = TcpStream::connect_timeout(&SocketAddr::from((ip, 502)), timeout)?;
     s.set_read_timeout(Some(timeout))?;
     s.set_write_timeout(Some(timeout))?;
-    read_modbus(&mut s, first, last, job)
+    Ok(s)
 }
 fn read_modbus(
     s: &mut (impl Read + Write),

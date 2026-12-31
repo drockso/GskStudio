@@ -44,6 +44,7 @@ pub enum Field {
     Param(u16, u8),
     Diagnostic(u16, u8),
     Plc(u16, u16),
+    PlcK,
     PanelBank(u16),
     Pitch(u16),
     Offset(u16, u8), // number, kind (H, H wear, D, D wear)
@@ -132,6 +133,7 @@ impl Field {
                 v.push(a);
                 v
             }
+            PlcK => plc_read(u16::from(b'K'), 0, 80),
             Plc(t, n) => plc_read(t, n, 1),
             PanelBank(t @ (88 | 89)) => plc_read(t, 18, 12),
             Pitch(n) => index(0x61, n),
@@ -293,6 +295,10 @@ pub struct PanelData {
     pub y: [u8; 12],
 }
 impl Monitor {
+    pub fn plc_k(&mut self, reader: &mut Reader, cancel: &impl Fn() -> bool) -> io::Result<[u8; 80]> {
+        plc_values(&self.fetch(reader, PlcK, cancel)?, u16::from(b'K'), 0)
+    }
+
     // 980MDi echoes ASCII X and Y as u16, start and byte count. Ignore the
     // extra trailing byte observed after PLC data, never pad missing bits.
     pub fn panel(

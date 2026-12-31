@@ -665,3 +665,12 @@ O8999.CNC занят другой программой. Файл сохранё�
 Нет описания для этой модели и версии справочника	No description for this model in this guide	Keine Beschreibung für dieses Modell im Handbuch	Sin descripción para este modelo en esta guía	Aucune description pour ce modèle dans ce guide	本指南未提供此型号的位说明
 Наведите на бит, чтобы увидеть его назначение	Hover over a bit for details	Für Details auf ein Bit zeigen	Pase el cursor sobre un bit para ver los detalles	Survolez un bit pour afficher sa fonction	悬停在位上查看说明
 ЧПУ отклонило запись параметра в текущем режиме или состоянии. Проверьте режим и разрешение записи параметров на стойке.	The CNC rejected the parameter write in its current mode or state. Check the mode and parameter write permission on the controller.	Die CNC verweigert das Schreiben im aktuellen Modus oder Zustand. Betriebsart und Parameterschreibfreigabe prüfen.	El CNC rechazó la escritura en el modo o estado actual. Compruebe el modo y el permiso de escritura de parámetros.	La CN a refusé l’écriture dans le mode ou l’état actuel. Vérifiez le mode et l’autorisation d’écriture des paramètres.	当前工作方式或状态下禁止写入参数。请检查机床模式和参数写入权限。
+Параметры PLC	PLC parameters	SPS-Parameter	Parámetros PLC	Paramètres API	PLC 参数
+K · Биты	K · Bits	K · Bits	K · Bits	K · Bits	K · 位
+D · Регистры	D · Registers	D · Register	D · Registros	D · Registres	D · 寄存器
+T · Таймеры	T · Timers	T · Timer	T · Temporizadores	T · Temporisateurs	T · 定时器
+C · Счётчики	C · Counters	C · Zähler	C · Contadores	C · Compteurs	C · 计数器
+T и C — регистры Modbus. Соответствие уставкам DT и DC не подтверждено.	T and C are Modbus registers. Their mapping to DT and DC presets is unverified.	T und C sind Modbus-Register. Die Zuordnung zu den Sollwerten DT und DC ist unbestätigt.	T y C son registros Modbus. No se ha confirmado su correspondencia con los ajustes DT y DC.	T et C sont des registres Modbus. Leur correspondance avec les consignes DT et DC reste à vérifier.	T 和 C 为 Modbus 寄存器，尚未确认与 DT 和 DC 预设值的对应关系。
+Поиск по адресу	Find address	Adresse suchen	Buscar dirección	Rechercher une adresse	查找地址
+Адрес	Address	Adresse	Dirección	Adresse	地址
+Нажмите «Прочитать», чтобы загрузить выбранную группу.	Click Read to load the selected group.	Klicken Sie auf „Lesen“, um die ausgewählte Gruppe zu laden.	Pulse Leer para cargar el grupo seleccionado.	Cliquez sur Lire pour charger le groupe sélectionné.	单击“读取”加载所选组。
