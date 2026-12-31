@@ -146,7 +146,7 @@ const SPECS: &[(&str, &str, &str, &str)] = &[
         "cnc_read",
         "kind",
         "number axis index group tool_index from to protocol range hide_empty bank nonzero",
-        "parameter: number and axis. macro: from/to or range=all|system, poll job_status. tool_offset: optional number. tool_life: group, optional tool_index. Omit the index to read the entire table. pitch: index. plc_parameters: read-only 980MDi, bank K (0-79, GSKRM), D (0-999), T or C (0-199, Modbus). Optional inclusive from/to and nonzero filter. T/C are not verified DT/DC presets.",
+        "parameter: number and axis. macro: from/to or range=all|system, poll job_status. tool_offset: optional number. tool_life: group, optional tool_index. Omit the index to read the entire table. pitch: index. plc_parameters: read-only 980MDi, bank K (0-79, GSKRM), D (0-999), T or C (0-199, Modbus). Optional inclusive from/to and nonzero filter. K includes symbols and comments from the active LD2 when available. T/C are not verified DT/DC presets.",
     ),
     (
         "parameter_lookup",
@@ -629,21 +629,35 @@ impl Api {
                 let bank = Bank::ALL.into_iter().find(|b| a["bank"] == b.code()).ok_or("Missing PLC bank")?;
                 let first = a["from"].as_u64().unwrap_or(0) as u16;
                 let last = a["to"].as_u64().map_or(bank.last(), |n| n as u16);
-                let ip = config(&s.lib.net)?.address;
-                let data = bank.read(ip, s.lib.model, first, last, || !connected())?;
-                let rows = (first..=last).zip(data)
+                let cfg = config(&s.lib.net)?;
+                let ip = cfg.address;
+                let sample = bank.sample(cfg, s.lib.model, first, last, || !connected())?;
+                let rows = (first..=last).zip(sample.values)
                     .filter(|(_, v)| *v != 0 || a["nonzero"] != true)
                     .map(|(index, v)| {
                         let mut row = json!({"address":bank.address(index),"index":index,"value":v});
                         if bank == Bank::K {
                             row["bits_7_to_0"] = json!(format!("{v:08b}"));
+                            if let Some(Ok(ld)) = &sample.ladder {
+                                if let Some(byte) = ld.bytes.get(&index) {
+                                    row["symbol"] = json!(byte);
+                                }
+                                row["bits"] = json!(ld.bits.range((index,0)..=(index,7)).map(|(&(_,bit),sym)| {
+                                    json!({"bit":bit,"value":(v>>bit)&1,"code":sym.code,"description":sym.description})
+                                }).collect::<Vec<_>>());
+                            }
                         } else {
                             row["hex"] = json!(format!("0x{v:08X}"));
                         }
                         row
                     }).collect::<Vec<_>>();
                 let mut out = json!({"bank":bank.code(),"source":bank.source(),"from":first,"to":last,
-                    "at":library::now(),"ip":ip,"total":rows.len(),"rows":rows});
+                    "at":sample.at,"ip":ip,"total":rows.len(),"rows":rows});
+                match sample.ladder {
+                    Some(Ok(ld)) => out["active_ladder"] = json!(ld.path),
+                    Some(Err(e)) => out["ladder_error"] = json!(e),
+                    None => (),
+                }
                 if matches!(bank, Bank::T | Bank::C) {
                     out["preset_mapping_verified"] = json!(false);
                 }

@@ -123,10 +123,42 @@ impl Bank {
     }
 }
 
+#[derive(Clone, Debug)]
+pub struct Sample {
+    pub values: Vec<i32>,
+    pub at: String,
+    pub ladder: Option<Result<crate::ld2::Ladder, String>>,
+}
+
+impl Bank {
+    pub fn sample(
+        self,
+        cfg: gsk::client::Config,
+        model: Model,
+        first: u16,
+        last: u16,
+        cancel: impl Fn() -> bool,
+    ) -> Result<Sample, String> {
+        let values = self.read(cfg.address, model, first, last, &cancel)?;
+        let at = library::now();
+        if cancel() {
+            return Err(tr("Операция отменена").into());
+        }
+        // A missing file service must never turn valid GSKRM data into zeros
+        // or silently reuse annotations from an earlier read.
+        let ladder = (self == Self::K).then(|| crate::ld2::active(cfg));
+        if cancel() {
+            return Err(tr("Операция отменена").into());
+        }
+        Ok(Sample { values, at, ladder })
+    }
+}
+
 #[derive(Default)]
 pub struct Panel {
     pub bank: Bank,
-    pub samples: [Option<(String, Vec<i32>)>; 4],
+    pub samples: [Option<Sample>; 4],
+    pub expanded: HashMap<u16, bool>,
     pub error: Option<String>,
     pub query: String,
     pub nonzero: bool,
@@ -137,10 +169,11 @@ pub struct Panel {
 pub enum Event {
     Bank(Bank),
     Query(String),
+    Expand(u16, bool),
     Nonzero,
     Page(usize),
     Read,
-    Done(Bank, Result<Vec<i32>, String>),
+    Done(Bank, Result<Sample, String>),
 }
 impl Studio {
     pub fn plc_event(&mut self, e: Event) -> Task<Msg> {
@@ -150,9 +183,13 @@ impl Studio {
                 self.busy = None;
                 self.cancelling = false;
                 match result {
-                    Ok(values) => p.samples[bank as usize] = Some((library::now(), values)),
-                    Err(err) => p.error = Some(err),
+                    Ok(sample) => p.samples[bank as usize] = Some(sample),
+                    Err(err) => {
+                        p.samples[bank as usize] = None;
+                        p.error = Some(err);
+                    }
                 }
+                return Task::none();
             }
             _ if self.page != Page::Plc || self.busy.is_some() || self.modal != Dialog::None => {
                 return Task::none();
@@ -160,9 +197,17 @@ impl Studio {
             Event::Bank(b) => {
                 p.bank = b;
                 p.query.clear();
+                p.expanded.clear();
                 p.error = None;
             }
-            Event::Query(s) => p.query = s,
+            Event::Expand(n, open) => {
+                p.expanded.insert(n, open);
+                return Task::none();
+            }
+            Event::Query(s) => {
+                p.expanded.clear();
+                p.query = s;
+            }
             Event::Nonzero => p.nonzero = !p.nonzero,
             Event::Page(n) => {
                 p.page = n;
@@ -170,17 +215,17 @@ impl Studio {
             }
             Event::Read => {
                 let bank = p.bank;
-                p.samples[bank as usize] = None;
+                // Preserve the live list behind the busy overlay.
                 p.error = None;
-                let ip = match config(&self.lib.net) {
-                    Ok(c) => c.address,
+                let cfg = match config(&self.lib.net) {
+                    Ok(c) => c,
                     Err(e) => {
                         p.error = Some(e);
                         return Task::none();
                     }
                 };
                 let model = self.lib.model;
-                let flag = Arc::new(AtomicBool::new(false));
+                let flag = cfg.cancelled.clone();
                 self.busy = Some((
                     Action::Stat,
                     flag.clone(),
@@ -193,13 +238,50 @@ impl Studio {
                 ));
                 return progress::worker(move || {
                     let data =
-                        bank.read(ip, model, 0, bank.last(), || flag.load(Ordering::Relaxed));
+                        bank.sample(cfg, model, 0, bank.last(), || flag.load(Ordering::Relaxed));
                     Msg::Workspace(Route::Plc(Event::Done(bank, data)))
                 });
             }
         }
         p.page = 0;
         scroll("plc-table", 0.)
+    }
+}
+
+impl Panel {
+    // Match a whole byte by number, or show only matching children when
+    // searching for a bit, mnemonic or comment. There are always eight bits.
+    pub fn visible_bits(&self, n: u16, value: i32, ld: Option<&crate::ld2::Ladder>) -> u8 {
+        let q = self.query.trim().to_lowercase();
+        let address = q.strip_prefix('k').unwrap_or(&q);
+        let available = if self.nonzero { value as u8 } else { u8::MAX };
+        if address.is_empty() {
+            return available;
+        }
+        if let Ok(number) = address.parse::<u16>() {
+            return if number == n { available } else { 0 };
+        }
+        if let Some((number, bit)) = address.split_once('.')
+            && let Ok(number) = number.parse::<u16>()
+        {
+            return match bit.parse::<u8>() {
+                Ok(b @ 0..=7) if number == n => available & (1 << b),
+                _ => 0,
+            };
+        }
+        let matches = |s: &crate::ld2::Symbol| {
+            s.code.to_lowercase().contains(&q) || s.description.to_lowercase().contains(&q)
+        };
+        if ld.and_then(|l| l.bytes.get(&n)).is_some_and(matches) {
+            return available;
+        }
+        let mut mask = 0;
+        for bit in 0..8 {
+            if ld.and_then(|l| l.bits.get(&(n, bit))).is_some_and(matches) {
+                mask |= 1 << bit;
+            }
+        }
+        mask & available
     }
 }
 

@@ -339,6 +339,8 @@ impl Studio {
                     .spacing(8),
                 );
         } else {
+            // Keep the picker in a stable slot as optional parameter controls appear.
+            let mut inputs = Column::new().spacing(12);
             if k.column().is_none() {
                 let mut fields = row![input("Номер", "", &p.index, E::Index)]
                     .align_y(iced::Bottom)
@@ -377,14 +379,14 @@ impl Studio {
                     );
                 }
 
-                form = form.push(
+                inputs = inputs.push(
                     fields.push(
                         action(tr("Прочитать"), "refresh", false, edit(E::Read))
                             .on_press_maybe(p.read_target().is_ok().then_some(edit(E::Read))),
                     ),
                 );
             } else {
-                form = form.push(bold(format!("{}  ·  {}", label(k), p.index), 15., VIOLET));
+                inputs = inputs.push(bold(format!("{}  ·  {}", label(k), p.index), 15., VIOLET));
             }
             if k.parameter() {
                 if !p.index.trim().is_empty() {
@@ -414,13 +416,14 @@ impl Studio {
                     if scope == Scope::Channel {
                         options = options.push(badge(format!("{} 0", tr("Канал")), VIOLET, TINT));
                     }
-                    form = form.push(options);
+                    inputs = inputs.push(options);
                     if manual {
-                        form = form.push(txt(tr("Общий параметр — 0. Для шпинделя используйте номер без учёта буквы."),12.,SUB));
+                        inputs = inputs.push(txt(tr("Общий параметр — 0. Для шпинделя используйте номер без учёта буквы."),12.,SUB));
                     }
                 }
-                form = form.push(self.parameter_picker());
+                form = form.push(inputs).push(self.parameter_picker());
             } else {
+                form = form.push(inputs);
                 let hint = if k.variable() {
                     "#100–199   /   #500–999"
                 } else if k.column().is_some() {

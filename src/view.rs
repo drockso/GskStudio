@@ -1290,7 +1290,9 @@ impl Studio {
             self.library_view()
         };
         if self.modal == Dialog::None && self.busy.is_none() {
-            return base.into();
+            // Keep the content at the same tree position when the busy
+            // overlay is added or removed. Scroll and focus live in this tree.
+            return stack![base].into();
         }
         if let Dialog::ProgramMenu(p) | Dialog::File(p) = self.modal
             && self.busy.is_none()

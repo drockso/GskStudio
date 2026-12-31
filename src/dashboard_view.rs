@@ -1009,6 +1009,7 @@ fn dashboard_preview() {
         ("changescompact",1060,660),
         ("tools",1060,660),
         ("plc",1060,660),
+        ("plcbits",1060,660),
         ("plct",1060,660),
         ("journal",1060,660),
         ("macros",1060,660),
@@ -1115,12 +1116,19 @@ fn dashboard_preview() {
                     number,group:None,values:if number==3 {["102.287","0.001","1.2","-0.01"]} else {["0","0","0","0"]}.map(str::to_string).to_vec(),at:"18:54:01".into()
                 }).collect());
             }
-            "plc" | "plct" => {
+            "plc" | "plcbits" | "plct" => {
                 app.page = Page::Plc;
                 app.lib.model = Model::Mdi;
-                let b = if name=="plc" {crate::plc::Bank::K} else {crate::plc::Bank::T};
+                let b = if name=="plct" {crate::plc::Bank::T} else {crate::plc::Bank::K};
                 app.workspace.plc.bank = b;
-                app.workspace.plc.samples[b as usize] = Some(("12:20:00".into(),(0..=b.last()).map(|i|i32::from(i)*5%256).collect()));
+                let mut ld = crate::ld2::Ladder {path:"/user/LDFILE/SAMPLE.LD2".into(),..Default::default()};
+                for (i,key) in ["RESB","RSJG","MTCC","OVRI","SPVO","SDST","MTSS","SPDR"].iter().enumerate(){
+                    ld.bits.insert((10,i as u8),crate::ld2::Symbol{code:key.to_string(),description:format!("Sample ladder comment for bit {i}")});
+                }
+                app.workspace.plc.query=if name=="plcbits" {"K10".into()}else{String::new()};
+                app.workspace.plc.samples[b as usize] = Some(crate::plc::Sample{
+                    at:"12:20:00".into(),values:(0..=b.last()).map(|i|i32::from(i)*5%256).collect(),ladder:Some(Ok(ld))
+                });
             }
             "journal"=>app.page=Page::History,
             "macros"=>{
@@ -1218,5 +1226,33 @@ fn dashboard_preview() {
         let rgba = Headless::screenshot(&mut r, Size::new(width, height), 1., Color::WHITE);
         assert_eq!(rgba.len(), (width * height * 4) as usize);
         std::fs::write(format!("target/{name}-{width}-{height}.rgba"), rgba).unwrap();
+        if matches!(name, "changescompact" | "plc") {
+            use iced_core::widget::{Id, Operation, operation::{Scrollable, scrollable::AbsoluteOffset}};
+            struct CheckScroll { id:Id, offset:Option<f32>, set:bool }
+            impl Operation for CheckScroll {
+                fn traverse(&mut self, f:&mut dyn FnMut(&mut dyn Operation)){f(self)}
+                fn scrollable(&mut self,id:Option<&Id>,_:Rectangle,_:Rectangle,translation:iced_core::Vector,state:&mut dyn Scrollable){
+                    if id==Some(&self.id){
+                        self.offset=Some(translation.y);
+                        if self.set {state.scroll_to(AbsoluteOffset{x:None,y:Some(360.)});}
+                    }
+                }
+            }
+            let mut check=CheckScroll{id:Id::new(if name=="plc" {"plc-table"}else{"change-parameters"}),offset:None,set:true};
+            el.as_widget_mut().operate(&mut tree,Layout::new(&node),&r,&mut check);
+            drop(el);
+            check.set=false;
+            let saved = app.changes.sample.take();
+            for busy in [true,false] {
+                app.busy=busy.then(||(Action::Stat,Arc::new(AtomicBool::new(false)),tr("Прочитать").into()));
+                if !busy {app.changes.sample=saved.clone();}
+                let mut updated=app.view();
+                tree.diff(updated.as_widget());
+                let layout=updated.as_widget_mut().layout(&mut tree,&r,&Limits::new(size,size));
+                check.offset=None;
+                updated.as_widget_mut().operate(&mut tree,Layout::new(&layout),&r,&mut check);
+                assert_eq!(check.offset,Some(360.),"{name}, busy={busy}");
+            }
+        }
     }
 }

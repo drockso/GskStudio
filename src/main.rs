@@ -18,6 +18,7 @@ mod monitor;
 mod nc;
 mod macros;
 mod plc;
+mod ld2;
 pub mod gskrm;
 mod panels;
 mod progress;

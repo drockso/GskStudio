@@ -336,10 +336,27 @@ def run(host, tmp, cnc):
                 macros=job(call("cnc_read",kind="macro",protocol="gskrm",**{"from":500,"to":500}))
                 assert macros["values"][0]["number"]==500 and macros["values"][0]["value"]==2.5
                 plc = dict(kind="plc_parameters", bank="K")
+                active = "/user/LDFILE/RUN.LD2"
+                table = bytes([1, 1, 0, 1, 11, 0, 6, 0xcb, 3]) + bytes(v ^ 255 for v in b"ABC") + bytes([4]) + bytes(v ^ 255 for v in b"Test")
+                end = 56 + len(table)
+                header = struct.pack("<14I", 0xeee1, 0x10004, 56, end, 0, 56, 56, end, 0, 0, 0, 0, 0, 0)
+                cnc.files[active] = header + table + bytes(4000)
+                cnc.faults["active_ladder"] = active
+                before = len(cnc.requests)
                 bits = call("cnc_read", **plc)
+                reads = [r for r in cnc.requests[before:] if r[3] == 2]
+                assert sum(struct.unpack_from("<H", r, 6)[0] for r in reads) == end
+                assert bits["active_ladder"] == active
+                assert bits["rows"][11]["bits"] == [dict(bit=6, value=1, code="ABC", description="Test")]
+                assert not cnc.handles
                 assert bits["source"] == "GSKRM" and bits["total"] == 80
                 assert bits["rows"][11]["address"] == "K0011" and bits["rows"][11]["bits_7_to_0"] == "01100000"
                 assert bits["rows"][-1]["value"] == 0
+                del cnc.faults["active_ladder"]
+                del cnc.files[active]
+                fallback = call("cnc_read", **plc)
+                assert fallback["ladder_error"] and "active_ladder" not in fallback
+                assert "bits" not in fallback["rows"][11] and fallback["rows"][11]["value"] == 96
                 subset = call("cnc_read", **plc, **{"from": 12, "to": 15, "nonzero": True})
                 assert subset["total"] == 1 and subset["rows"][0]["value"] == 128
                 call("cnc_read", **plc, to=80, fail=True)

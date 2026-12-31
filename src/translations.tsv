@@ -674,3 +674,8 @@ T и C — регистры Modbus. Соответствие уставкам DT
 Поиск по адресу	Find address	Adresse suchen	Buscar dirección	Rechercher une adresse	查找地址
 Адрес	Address	Adresse	Dirección	Adresse	地址
 Нажмите «Прочитать», чтобы загрузить выбранную группу.	Click Read to load the selected group.	Klicken Sie auf „Lesen“, um die ausgewählte Gruppe zu laden.	Pulse Leer para cargar el grupo seleccionado.	Cliquez sur Lire pour charger le groupe sélectionné.	单击“读取”加载所选组。
+Активная схема	Active ladder	Aktiver Kontaktplan	Esquema activo	Ladder actif	当前梯形图
+Описания	Descriptions	Beschreibungen	Descripciones	Descriptions	说明
+Нет описания в LD2	No description in LD2	Keine Beschreibung in LD2	Sin descripción en LD2	Aucune description dans le LD2	LD2 中无说明
+Не удалось прочитать описания из LD2	Could not read LD2 descriptions	LD2-Beschreibungen konnten nicht gelesen werden	No se pudieron leer las descripciones del LD2	Impossible de lire les descriptions du LD2	无法读取 LD2 说明
+Активная схема изменилась. Повторите чтение.	The active ladder changed. Read again.	Der aktive Kontaktplan hat sich geändert. Erneut lesen.	El esquema activo ha cambiado. Repita la lectura.	Le ladder actif a changé. Relancez la lecture.	当前梯形图已更改，请重新读取。

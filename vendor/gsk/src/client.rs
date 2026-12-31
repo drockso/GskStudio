@@ -182,6 +182,54 @@ impl Client {
         Ok(())
     }
 
+    /// GSKLadder MiniSock TFFC_GetRunLdFileEx. The extended command has
+    /// a zero-length input and returns a length-prefixed, NUL-terminated path.
+    pub fn running_ladder(&mut self) -> Result<String> {
+        let response = self.exchange(0x3f, &[0x13, 0, 0, 0], true, false)?;
+        wire::check(&response, 0x3f, 6)?;
+        let len = u16_at(&response, 6)? as usize;
+        if u16_at(&response, 4)? != 0x13 || response.len() != 8 + len {
+            return Err(Error::Protocol("invalid GetRunLdFile reply".into()));
+        }
+        let path = response[8..].strip_suffix(&[0])
+            .and_then(|b| std::str::from_utf8(b).ok())
+            .ok_or_else(|| Error::Protocol("invalid ladder path".into()))?;
+        wire::validate_path(path)?;
+        Ok(path.to_owned())
+    }
+
+    /// Read just the header and the section ending at the offset it specifies.
+    /// Keep a single read-only handle even if the server splits the header.
+    pub fn receive_prefix(
+        &mut self,
+        path: &str,
+        header: u16,
+        end: impl FnOnce(&[u8]) -> Result<usize>,
+    ) -> Result<Vec<u8>> {
+        let handle = self.open(path, 0x11, false)?;
+        let result = (|| {
+            let mut bytes = Vec::new();
+            let mut read_to = |bytes: &mut Vec<u8>, limit: usize| -> Result<()> {
+                while bytes.len() < limit {
+                    let count = (limit - bytes.len()).min(wire::CHUNK) as u16;
+                    let block = self.read_block(handle, bytes.len() as u32, count)?
+                        .ok_or_else(|| Error::Protocol("early EOF in file prefix".into()))?;
+                    bytes.extend_from_slice(&block);
+                }
+                Ok(())
+            };
+            read_to(&mut bytes, usize::from(header))?;
+            let limit = end(&bytes)?;
+            if limit < bytes.len() || limit > 1024 * 1024 {
+                return Err(Error::Invalid("invalid file prefix length".into()));
+            }
+            read_to(&mut bytes, limit)?;
+            Ok(bytes)
+        })();
+        let closed = self.close(handle, false);
+        result.and_then(|data| closed.map(|()| data))
+    }
+
     /// MiniSock TFFC_DeleteFileEx. Never retry a destructive request.
     pub fn delete_file(&mut self, path: &str) -> Result<()> {
         let response = self.exchange(5, &wire::path_body(path)?, false, false)?;

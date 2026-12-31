@@ -52,8 +52,17 @@ class Cnc:
                 r = bytearray(p[:4])
                 r[3] |= 128
                 if op == 63:
-                    assert p[4:] == bytes([3, 0, 1, 0, 0])
-                    r += p[4:]
+                    if p[4:] == bytes([0x13, 0, 0, 0]):
+                        active = self.faults.get("active_ladder")
+                        if active is None:
+                            r[3] |= 64
+                            r += struct.pack("<HH", 0x13, 0x8016)
+                        else:
+                            name = active.encode("ascii") + b"\0"
+                            r += struct.pack("<HH", 0x13, len(name)) + name
+                    else:
+                        assert p[4:] == bytes([3, 0, 1, 0, 0])
+                        r += p[4:]
                 elif op == 5:
                     name = p[6:].split(b'\0')[0].decode('ascii')
                     del self.files[name]

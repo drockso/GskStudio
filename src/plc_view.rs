@@ -52,7 +52,17 @@ impl Studio {
         }
         if let Some(e) = &p.error {
             body = body.push(txt(e.as_str(), 14., RED));
-        } else if let Some((at, data)) = &p.samples[bank as usize] {
+        } else if let Some(sample) = &p.samples[bank as usize] {
+            if bank == Bank::K {
+                return container(body.push(k_guide(p, sample)))
+                    .style(card)
+                    .padding(18)
+                    .height(Fill)
+                    .width(Fill)
+                    .into();
+            }
+            let at = &sample.at;
+            let data = &sample.values;
             let q = p.query.trim().to_ascii_uppercase();
             let indices: Vec<_> = data
                 .iter()
@@ -89,20 +99,7 @@ impl Studio {
             let mut header = row![bold(tr("Адрес"), 13., SUB).width(78)]
                 .spacing(6)
                 .align_y(Center);
-            if bank == Bank::K {
-                for bit in (0..8).rev() {
-                    header = header.push(
-                        bold(format!(".{bit}"), 13., SUB)
-                            .align_x(Center)
-                            .width(Fill),
-                    );
-                }
-            }
-            let size = if bank == Bank::K {
-                Length::Fixed(76.)
-            } else {
-                Fill
-            };
+            let size = Fill;
             header = header
                 .push(bold(tr("Значение"), 13., SUB).width(size).align_x(Center))
                 .push(bold("HEX", 13., SUB).width(size).align_x(Center));
@@ -127,29 +124,7 @@ impl Studio {
                 ]
                 .align_y(Center)
                 .spacing(6);
-                if bank == Bank::K {
-                    for bit in (0..8).rev() {
-                        let on = value & (1 << bit) != 0;
-                        let digit = bold(
-                            if on { "1" } else { "0" },
-                            14.,
-                            if on { WHITE } else { MUTED },
-                        )
-                        .width(Fill)
-                        .align_x(Center);
-                        cells = cells.push(
-                            container(digit)
-                                .width(Fill)
-                                .padding([3, 0])
-                                .style(fill(if on { PURPLE } else { Color::TRANSPARENT }, 6.)),
-                        );
-                    }
-                }
-                let hex = if bank == Bank::K {
-                    format!("0x{value:02X}")
-                } else {
-                    format!("0x{value:08X}")
-                };
+                let hex = format!("0x{value:08X}");
                 cells = cells
                     .push(
                         txt(value.to_string(), 14., INK)
@@ -197,4 +172,228 @@ impl Studio {
             .width(Fill)
             .into()
     }
+}
+
+fn k_guide<'a>(p: &'a crate::plc::Panel, sample: &'a crate::plc::Sample) -> El<'a> {
+    let ld = sample.ladder.as_ref().and_then(|r| r.as_ref().ok());
+    let mut body = Column::new().spacing(8);
+    match &sample.ladder {
+        Some(Ok(ld)) => {
+            body = body.push(
+                row![
+                    icon("ladder", 15., VIOLET),
+                    bold(tr("Активная схема"), 12., SUB),
+                    txt(ld.path.rsplit('/').next().unwrap_or_default(), 13., INK),
+                    badge(
+                        format!("{} · {}", tr("Описания"), ld.bits.len()),
+                        VIOLET,
+                        TINT
+                    ),
+                    space::horizontal(),
+                    txt(sample.at.as_str(), 12., SUB)
+                ]
+                .spacing(7)
+                .align_y(Center),
+            );
+        }
+        Some(Err(e)) => {
+            body = body.push(txt(
+                format!("{} · {e}", tr("Не удалось прочитать описания из LD2")),
+                13.,
+                AMBER,
+            ))
+        }
+        None => (),
+    }
+    let mut header = row![
+        bold(tr("Справочник параметров"), 12., INK),
+        field(
+            tr("Номер, код или описание"),
+            &p.query,
+            |s| msg(Event::Query(s))
+        )
+        .size(13)
+        .padding(7)
+        .width(Fill)
+    ]
+    .spacing(6)
+    .align_y(Center);
+    if !p.query.is_empty() {
+        header = header.push(small(
+            "x",
+            tr("Очистить"),
+            msg(Event::Query(String::new())),
+            false,
+        ));
+    }
+    let searching = !p.query.trim().is_empty() && !p.query.trim().eq_ignore_ascii_case("K");
+    let mut items = Column::new()
+        .spacing(2)
+        .width(Fill)
+        .padding(iced::Padding::default().right(8));
+    let mut count = 0;
+    for (n, &value) in sample.values.iter().enumerate() {
+        let n = n as u16;
+        let mask = p.visible_bits(n, value, ld);
+        if mask == 0 {
+            continue;
+        }
+        let open = p.expanded.get(&n).copied().unwrap_or(searching);
+        let bg = if open {
+            TINT
+        } else if count % 2 == 0 {
+            SOFT
+        } else {
+            WHITE
+        };
+        count += 1;
+        let byte = ld
+            .and_then(|l| l.bytes.get(&n))
+            .map(|s| s.text())
+            .filter(|s| !s.eq_ignore_ascii_case(&format!("K{n}")));
+        let codes = ld
+            .into_iter()
+            .flat_map(|l| l.bits.range((n, 0)..=(n, 7)))
+            .filter_map(|(_, s)| (!s.code.is_empty()).then_some(s.code.as_str()))
+            .collect::<Vec<_>>()
+            .join("   ");
+        let mut detail = Column::new().spacing(2).width(Fill);
+        if let Some(text) = byte {
+            detail = detail.push(txt(text, 13., INK).width(Fill))
+        }
+        if !codes.is_empty() {
+            detail = detail.push(bold(codes, 12., SUB).width(Fill));
+        }
+        let mut cells = row![
+            icon(if open { "down" } else { "right" }, 15., VIOLET),
+            bold(format!("K{n:04}"), 13., VIOLET)
+                .font(rows::MONO)
+                .width(62),
+            detail,
+        ]
+        .spacing(8)
+        .align_y(Center);
+        for bit in (0u8..8).rev() {
+            let on = value & (1 << bit) != 0;
+            let digit = container(
+                bold(
+                    if on { "1" } else { "0" },
+                    12.,
+                    if on { WHITE } else { MUTED },
+                )
+                .align_x(Center)
+                .width(18),
+            )
+            .padding([3, 0])
+            .style(fill(if on { PURPLE } else { Color::TRANSPARENT }, 5.));
+            let addr = format!("K{n:04}.{bit}");
+            let label = match ld.and_then(|l| l.bits.get(&(n, bit))) {
+                Some(s) => format!("{addr} · {}", s.text()),
+                None => addr,
+            };
+            cells = cells.push(
+                tooltip(
+                    digit,
+                    container(txt(label, 13., WHITE))
+                        .max_width(360)
+                        .padding([9, 12])
+                        .style(fill(INK, 7.)),
+                    tooltip::Position::FollowCursor,
+                )
+                .gap(12),
+            );
+        }
+        cells = cells
+            .push(bold(value.to_string(), 13., INK).width(34).align_x(Center))
+            .push(
+                txt(format!("0x{value:02X}"), 12., SUB)
+                    .font(rows::MONO)
+                    .width(42),
+            );
+        items = items.push(
+            button(cells)
+                .width(Fill)
+                .padding([7, 9])
+                .style(btn(bg, LILAC, Color::TRANSPARENT, INK, 7.))
+                .on_press(msg(Event::Expand(n, !open))),
+        );
+        if !open {
+            continue;
+        }
+        for bit in 0u8..8 {
+            if mask & (1 << bit) == 0 {
+                continue;
+            }
+            let on = value & (1 << bit) != 0;
+            let mut details = Column::new().width(Fill).spacing(2);
+            if let Some(s) = ld.and_then(|l| l.bits.get(&(n, bit))) {
+                if !s.code.is_empty() {
+                    details = details.push(bold(s.code.as_str(), 12., VIOLET));
+                }
+                if !s.description.is_empty() {
+                    details = details.push(txt(s.description.as_str(), 13., INK).width(Fill));
+                }
+            } else {
+                details = details.push(txt(tr("Нет описания в LD2"), 12., MUTED));
+            }
+            items = items.push(
+                row![
+                    space::horizontal().width(36),
+                    txt("└", 14., SUB),
+                    txt(format!("K{n:04}.{bit}"), 12., SUB)
+                        .font(rows::MONO)
+                        .width(68),
+                    badge(
+                        if on { "1" } else { "0" },
+                        if on { WHITE } else { SUB },
+                        if on { PURPLE } else { SOFT }
+                    ),
+                    details
+                ]
+                .spacing(8)
+                .align_y(Center)
+                .padding([6, 9]),
+            );
+        }
+    }
+    if count == 0 {
+        items = items.push(container(txt(tr("Нет совпадений"), 13., SUB)).padding(10));
+    }
+    header = header
+        .push(chip(tr("Скрыть нули"), p.nonzero, msg(Event::Nonzero)))
+        .push(badge(
+            format!("{count} / {}", sample.values.len()),
+            VIOLET,
+            TINT,
+        ));
+    let mut titles = row![
+        space::horizontal().width(15),
+        bold(tr("Адрес"), 12., SUB).width(62),
+        space::horizontal(),
+    ]
+    .spacing(8)
+    .align_y(Center)
+    .padding(iced::Padding::default().left(9).right(17));
+    for bit in (0..8).rev() {
+        titles = titles.push(bold(format!(".{bit}"), 12., SUB).width(18).align_x(Center));
+    }
+    titles = titles
+        .push(bold("DEC", 12., SUB).width(34).align_x(Center))
+        .push(bold("HEX", 12., SUB).width(42));
+    body.push(
+        container(
+            column![
+                header,
+                line(LINE_COLOR),
+                titles,
+                list(items).id("plc-table")
+            ]
+            .spacing(6),
+        )
+        .width(Fill)
+        .height(Fill)
+        .padding(8)
+        .style(|_| panel(WHITE, 10., EDGE)),
+    )
+    .into()
 }
