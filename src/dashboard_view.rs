@@ -561,6 +561,7 @@ fn field_name(field: crate::gskrm::telemetry::Field) -> &'static str {
         OffsetCount | Offset(..) => tr("Корректоры"),
         Group | GroupLife(_) | Used(..) | ToolState(..) => tr("Группа инструмента"),
         Groups => tr("Групп"),
+        ToolsPerGroup => tr("Инструменты"),
         Access => tr("Права GSKRM"),
         Files => tr("Файлы на станке"),
         PitchCount | Pitch(_) => tr("Компенсация шага"),
@@ -1108,8 +1109,9 @@ fn dashboard_preview() {
                 app.changes.sample=None;
                 app.changes.index.clear();
                 app.changes.kind=crate::gskrm::data::Kind::SetToolOffsetL;
-                app.workspace.tool_index="3".into();
-                app.workspace.tool=Some(workspace::ToolRow{number:3,group:None,values:["102.287","0.001","1.2","-0.01"].map(str::to_string).to_vec(),at:"18:54:01".into()});
+                app.workspace.tool=Some((1..=32).map(|number| workspace::ToolRow{
+                    number,group:None,values:if number==3 {["102.287","0.001","1.2","-0.01"]} else {["0","0","0","0"]}.map(str::to_string).to_vec(),at:"18:54:01".into()
+                }).collect());
             }
             "journal"=>app.page=Page::History,
             "macros"=>{

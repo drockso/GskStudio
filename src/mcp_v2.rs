@@ -146,7 +146,7 @@ const SPECS: &[(&str, &str, &str, &str)] = &[
         "cnc_read",
         "kind",
         "number axis index group tool_index from to protocol range hide_empty",
-        "parameter: number and axis. macro: from/to or range=all|system, poll job_status. tool_offset: number. tool_life: group,tool_index. pitch: index.",
+        "parameter: number and axis. macro: from/to or range=all|system, poll job_status. tool_offset: optional number. tool_life: group, optional tool_index. Omit the index to read the entire table. pitch: index.",
     ),
     (
         "parameter_lookup",
@@ -632,24 +632,22 @@ impl Api {
                         "kind number"
                     },
                 )?;
-                let n = number(a, if life { "tool_index" } else { "number" })? as u16;
-                let group = if life {
-                    Some(number(a, "group")? as u16)
-                } else {
-                    None
-                };
-                check(life || n > 0, "H/D index must be positive")?;
-                let t = workspace::read_tool(
-                    config(&s.lib.net)?.address,
-                    s.lib.model,
-                    n,
-                    group,
-                    || !connected(),
+                let key = if life { "tool_index" } else { "number" };
+                let n = a.get(key).map(|_| number(a, key)).transpose()?.map(|n| n as u16);
+                let group = if life { Some(number(a, "group")? as u16) } else { None };
+                check(life || n != Some(0), "H/D index must be positive")?;
+                let rows = workspace::read_tools(
+                    config(&s.lib.net)?.address, s.lib.model, n, group, || !connected(), |_, _| {},
                 )?;
-                return Ok(if life {
-                    json!({"group":group,"tool_index":n,"life":t.values[0],"used":t.values[1],"state":t.values[2],"at":t.at})
+                let row = |t: &workspace::ToolRow| if life {
+                    json!({"group":group,"tool_index":t.number,"life":t.values[0],"used":t.values[1],"state":t.values[2],"at":t.at})
                 } else {
-                    json!({"number":n,"length":t.values[0],"length_wear":t.values[1],"radius":t.values[2],"radius_wear":t.values[3],"at":t.at})
+                    json!({"number":t.number,"length":t.values[0],"length_wear":t.values[1],"radius":t.values[2],"radius_wear":t.values[3],"at":t.at})
+                };
+                return Ok(if n.is_some() {
+                    row(&rows[0])
+                } else {
+                    json!({"total":rows.len(),"rows":rows.iter().map(row).collect::<Vec<_>>()})
                 });
             }
             "cnc_read" if a["kind"] == "macro" => {

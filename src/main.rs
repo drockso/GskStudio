@@ -1226,7 +1226,7 @@ impl Studio {
         use editor::Event as Ed;
         let free = self.busy.is_none() && self.modal == Dialog::None;
         match msg {
-            Msg::Workspace(r) if free || self.modal==Dialog::Settings || matches!(r,Route::ToolDone(_)) => return self.route(r),
+            Msg::Workspace(r) if free || self.modal==Dialog::Settings || matches!(r,Route::ToolDone(_) | Route::ToolProgress(..)) => return self.route(r),
             Msg::Workspace(_) => return Task::none(),
             Msg::DismissMenu => {
                 if matches!(self.modal,Dialog::File(_)|Dialog::ProgramMenu(_)){self.modal=Dialog::None;}

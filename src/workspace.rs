@@ -1,6 +1,6 @@
 use super::*;
 use gskrm::{
-    data::{Kind, Target},
+    data::Kind,
     telemetry::{Field, Monitor},
 };
 use std::net::Ipv4Addr;
@@ -17,9 +17,8 @@ pub struct State {
     // Files matching the current folder, query and type, before the star filter.
     pub matching_files: usize,
     pub interface: bool,
-    pub tool_index: String,
     pub group: String,
-    pub tool: Option<ToolRow>,
+    pub tool: Option<Vec<ToolRow>>,
     pub tool_error: Option<String>,
     pub life: bool,
     pub log_kind: u8,
@@ -58,10 +57,10 @@ pub enum Route {
     ResetLayout,
     Mcp,
     Tools(bool),
-    ToolIndex(String),
     Group(String),
     ReadTool,
-    ToolDone(Result<ToolRow, String>),
+    ToolProgress(u16, u16),
+    ToolDone(Result<Vec<ToolRow>, String>),
     LogPage(usize),
     Journal(u8),
     Search(String),
@@ -83,56 +82,56 @@ pub struct ToolRow {
     pub values: Vec<String>,
     pub at: String,
 }
-pub fn read_tool(
+// A single connection and one count request per table. Keep the four
+// fields in the same order as COLUMNS and the individual H/D editor.
+pub fn read_tools(
     ip: Ipv4Addr,
     model: Model,
-    number: u16,
+    number: Option<u16>,
     group: Option<u16>,
     cancel: impl Fn() -> bool,
-) -> Result<ToolRow, String> {
+    progress: impl Fn(u16, u16),
+) -> Result<Vec<ToolRow>, String> {
     if model != Model::Mdi {
         return Err(format!("{} · GSK980MDi", model));
     }
-    let _turn = crate::device::enter(ip);
-    let mut reader = gskrm::Reader::connect(ip).map_err(|e| e.to_string())?;
-    let mut values = Vec::new();
-    if let Some(g) = group {
-        let mut monitor = Monitor::default();
-        for f in [
-            Field::GroupLife(g),
-            Field::Used(g, number),
-            Field::ToolState(g, number),
-        ] {
-            values.push(
-                monitor
-                    .detail(&mut reader, f, &cancel)
-                    .map_err(|e| e.to_string())?,
-            );
-        }
-    } else {
-        for kind in COLUMNS {
-            if cancel() {
-                return Err(tr("Операция отменена").into());
-            }
-            let t = Target {
-                kind,
-                index: number,
-                axis: None,
-                bit: None,
-            };
-            values.push(
-                gskrm::data::read(&mut reader, t)
-                    .map_err(|e| e.to_string())?
-                    .to_string(),
-            )
-        }
+    if cancel() {
+        return Err(tr("Операция отменена").into());
     }
-    Ok(ToolRow {
-        number,
-        group,
-        values,
-        at: library::now(),
-    })
+    let mut reader = gskrm::Reader::connect(ip).map_err(|e| e.to_string())?;
+    let mut monitor = Monitor::default();
+    let (start, end) = match (number, group) {
+        (Some(n), Some(_)) => (n, n), // legacy indexed resource lookup
+        _ => {
+            let count = monitor.tool_count(&mut reader, group.is_some(), &cancel)
+                .map_err(|e| e.to_string())?;
+            match number {
+                Some(n) if n == 0 || n > count => return Err(format!("GSKRM · H/D 1–{count}")),
+                Some(n) => (n, n),
+                None => (1, count),
+            }
+        }
+    };
+    let mut rows = Vec::new();
+    if end < start {
+        return Ok(rows);
+    }
+    let mut field = |f| monitor.detail(&mut reader, f, &cancel)
+        .map_err(|e| format!("{f:?} · {e}"));
+    let life = group.map(|g| field(Field::GroupLife(g))).transpose()?;
+    for n in start..=end {
+        let values = if let (Some(g), Some(life)) = (group, &life) {
+            vec![life.clone(), field(Field::Used(g, n))?, field(Field::ToolState(g, n))?]
+        } else {
+            (0..4).map(|k| field(Field::Offset(n, k))).collect::<Result<Vec<_>, _>>()?
+        };
+        rows.push(ToolRow { number: n, group, values, at: library::now() });
+        progress(n - start + 1, end - start + 1);
+    }
+    if cancel() {
+        return Err(tr("Операция отменена").into());
+    }
+    Ok(rows)
 }
 impl Studio {
     pub fn route(&mut self, r: Route) -> Task<Msg> {
@@ -199,22 +198,14 @@ impl Studio {
                 self.changes.index.clear();
                 return self.route(Setup(Kind::SetToolOffsetL, None));
             }
-            ToolIndex(s) | Group(s) if !s.bytes().all(|b| b.is_ascii_digit()) => (),
-            ToolIndex(s) => {
-                self.workspace.tool_index = s;
-                self.workspace.tool = None;
-                self.changes.invalidate();
-                self.changes.index.clear();
-            }
-            Group(s) => {
+            Group(s) if s.bytes().all(|b| b.is_ascii_digit()) => {
                 self.workspace.group = s;
                 self.workspace.tool = None;
+                self.workspace.tool_error = None;
             }
+            Group(_) => (),
             ReadTool => {
-                let Ok(number) = self.workspace.tool_index.parse::<u16>() else {
-                    return Task::none();
-                };
-                if number == 0 && !self.workspace.life {
+                if self.busy.is_some() || self.changes.review.is_some() {
                     return Task::none();
                 }
                 let group = if self.workspace.life {
@@ -239,17 +230,29 @@ impl Studio {
                 let model = self.lib.model;
                 let flag = Arc::new(AtomicBool::new(false));
                 self.busy = Some((Action::Stat, flag.clone(), tr("Инструменты").into()));
-                return progress::worker(move || {
-                    Msg::Workspace(ToolDone(read_tool(ip, model, number, group, || {
-                        flag.load(Ordering::Relaxed)
-                    })))
+                let (tx, rx) = iced::futures::channel::mpsc::unbounded();
+                crate::i18n::spawn_localized(move || {
+                    let result = read_tools(ip, model, None, group, || flag.load(Ordering::Relaxed),
+                        |done, total| {
+                            let _ = tx.unbounded_send(Msg::Workspace(ToolProgress(done, total)));
+                        });
+                    let _ = tx.unbounded_send(Msg::Workspace(ToolDone(result)));
                 });
+                return Task::stream(rx);
+            }
+            ToolProgress(done, total) => {
+                if let Some((_, _, title)) = &mut self.busy {
+                    *title = format!("{} · {done} / {total}", tr("Инструменты"));
+                }
             }
             ToolDone(r) => {
                 self.busy = None;
                 self.cancelling = false;
                 match r {
-                    Ok(data) => self.workspace.tool = Some(data),
+                    Ok(data) => {
+                        self.workspace.tool = Some(data);
+                        return scroll("tool-table", 0.);
+                    }
                     Err(e) => self.workspace.tool_error = Some(e),
                 }
             }

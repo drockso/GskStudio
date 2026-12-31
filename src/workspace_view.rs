@@ -148,7 +148,7 @@ impl Studio {
         }
         tabs.into()
     }
-    pub(super) fn tool_card(&self) -> El<'_> {
+    pub(super) fn tool_card(&self, available: f32) -> El<'_> {
         let w = &self.workspace;
         let mut head = row![
             chip(tr("Коррекции"), !w.life, go(R::Tools(false))),
@@ -157,22 +157,15 @@ impl Studio {
         ]
         .spacing(8)
         .align_y(Center);
-        if w.life {
-            head = head.push(field(tr("Группа"), &w.group, |s| go(R::Group(s))).width(112))
+        if let Some(rows) = &w.tool {
+            head = head.push(badge(rows.len().to_string(), VIOLET, TINT));
         }
-        head = head
-            .push(
-                field(tr("Номер"), &w.tool_index, |s| go(R::ToolIndex(s)))
-                    .width(102)
-                    .on_submit(go(R::ReadTool)),
-            )
-            .push(
-                action(tr("Прочитать"), "refresh", true, go(R::ReadTool)).on_press_maybe(
-                    (w.tool_index.parse::<u16>().is_ok_and(|n| w.life || n > 0)
-                        && (!w.life || w.group.parse::<u16>().is_ok()))
-                    .then_some(go(R::ReadTool)),
-                ),
-            );
+        if w.life {
+            head = head.push(field(tr("Группа"), &w.group, |s| go(R::Group(s)))
+                .width(112).on_submit(go(R::ReadTool)));
+        }
+        head = head.push(action(tr("Прочитать"), "refresh", true, go(R::ReadTool))
+            .on_press_maybe((!w.life || w.group.parse::<u16>().is_ok()).then_some(go(R::ReadTool))));
         let mut card_body = column![head, line(LINE_COLOR)].spacing(12);
         if let Some(e) = &w.tool_error {
             card_body = card_body.push(txt(e.as_str(), 13., RED))
@@ -187,45 +180,48 @@ impl Studio {
                 tr("Износ по радиусу"),
             ]
         };
-        let mut cells = Row::new().spacing(8);
-        for (i, label) in labels.into_iter().enumerate() {
-            let v = w
-                .tool
-                .as_ref()
-                .and_then(|t| t.values.get(i))
-                .map(String::as_str)
-                .unwrap_or("—");
-            let mut cell = button(
-                column![
-                    txt(label, 12., SUB),
-                    bold(v, 16., if w.life { INK } else { VIOLET }).font(rows::MONO)
-                ]
-                .spacing(6),
-            )
-            .style(btn(SOFT, TINT, EDGE, INK, 8.))
-            .width(Fill)
-            .padding(10);
-            if let Some(t) = &w.tool
-                && !w.life
-            {
-                cell = cell.on_press(go(R::Setup(workspace::COLUMNS[i], Some(t.number))))
+        let mut header = row![bold("№", 13., SUB).width(55)].spacing(6).align_y(Center);
+        for label in labels {
+            header = header.push(bold(label, 13., SUB).width(Fill).align_x(Center));
+        }
+        card_body = card_body.push(header.padding(iced::Padding::default().right(10)));
+        if let Some(rows) = &w.tool {
+            let selected = self.changes.index.parse::<u16>().ok();
+            let mut table = Column::new().spacing(2).padding(iced::Padding::default().right(10));
+            for t in rows {
+                let active = !w.life && selected == Some(t.number);
+                let bg = if active { TINT } else if t.number % 2 == 0 { SOFT } else { WHITE };
+                let mut row = row![bold(t.number.to_string(), 14., VIOLET)
+                    .font(rows::MONO).width(55).align_x(Center)].align_y(Center).spacing(6);
+                for (i, v) in t.values.iter().enumerate() {
+                    let chosen = active && self.changes.kind.column() == Some(i as u8);
+                    let value = txt(v.as_str(), 14., if chosen { WHITE } else { INK })
+                        .font(rows::MONO).width(Fill).align_x(Center);
+                    if w.life {
+                        row = row.push(container(value).width(Fill).padding(8));
+                    } else {
+                        row = row.push(button(value).width(Fill).padding(8)
+                            .style(btn(if chosen { PURPLE } else { bg }, LILAC, Color::TRANSPARENT, INK, 6.))
+                            .on_press(go(R::Setup(workspace::COLUMNS[i], Some(t.number)))));
+                    }
+                }
+                table = table.push(container(row).width(Fill).style(fill(bg, 7.)));
             }
-            cells = cells.push(cell)
-        }
-        card_body = card_body.push(cells);
-        if let Some(t) = &w.tool {
-            card_body = card_body.push(txt(
-                format!("{}  ·  GSKRM  ·  {}", t.at, self.lib.net[0]),
-                12.,
-                SUB,
-            ))
-        }
-        if !w.life {
-            card_body = card_body.push(txt(
-                tr("Для изменения выберите ячейку. Значение будет прочитано заново."),
-                13.,
-                SUB,
-            ))
+            if let Some(t) = rows.last() {
+                let editing = !self.changes.index.is_empty() || self.changes.result.is_some();
+                let reserve = if editing { 540. } else { 215. };
+                card_body = card_body.push(list(table).id("tool-table")
+                    .height((available - reserve).max(130.)));
+                let mut footer = row![txt(format!("{}  ·  GSKRM  ·  {}", t.at, self.lib.net[0]), 12., SUB)]
+                    .spacing(14).align_y(Center);
+                if !w.life {
+                    footer = footer.push(space::horizontal()).push(txt(
+                        tr("Для изменения выберите ячейку. Значение будет прочитано заново."), 12., SUB));
+                }
+                card_body = card_body.push(footer);
+            } else {
+                card_body = card_body.push(txt(tr("Нет данных"), 14., SUB));
+            }
         }
         container(card_body)
             .width(Fill)

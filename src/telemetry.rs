@@ -37,6 +37,7 @@ pub enum Field {
     OffsetCount,
     Group,
     Groups,
+    ToolsPerGroup,
     Access,
     Files,
     PitchCount,
@@ -116,6 +117,7 @@ impl Field {
             OffsetCount => vec![0x40],
             Group => path(0x70),
             Groups => path(0x79),
+            ToolsPerGroup => path(0x7a),
             Files => vec![0x90],
             PitchCount => vec![0x60],
             Param(n, a) | Diagnostic(n, a) => {
@@ -536,6 +538,12 @@ impl Monitor {
 }
 
 impl Monitor {
+    pub fn tool_count(&mut self, reader: &mut Reader, life: bool, cancel: &impl Fn() -> bool) -> io::Result<u16> {
+        let field = if life { ToolsPerGroup } else { OffsetCount };
+        let count = num(&self.fetch(reader, field, cancel)?, 0)?;
+        u16::try_from(count).map_err(|_| invalid("GSKRM · tool count"))
+    }
+
     /// Explicit, one-off reads for the details page. Raw controller units, no
     /// assumed scaling or conversion of PLC address types.
     pub fn detail(

@@ -576,8 +576,8 @@ impl Studio {
             form = form.push(bold(s.as_str(), 13., c));
         }
         let mut controls = Column::new().spacing(12).padding(2);
-        if k.column().is_some() {
-            controls = controls.push(self.tool_card());
+        if k.column().is_some() && p.review.is_none() {
+            controls = controls.push(self.tool_card(available));
         }
         if k.column().is_none() || !p.index.is_empty() || p.result.is_some() {
             let mut pane = container(form).padding(18).width(Fill).style(card);

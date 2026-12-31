@@ -1,5 +1,6 @@
 """Run from the repo root. Only ephemeral localhost endpoints and test data."""
 import http.client
+import struct
 import json
 import os
 from pathlib import Path
@@ -333,8 +334,22 @@ def run(host, tmp, cnc):
                 param=dict(kind="parameter",number=777,axis=2)
                 assert call("cnc_read",**param)["bits_7_to_0"]=="00000111"
                 assert call("cnc_read",kind="pitch",index=2)["current"]==42
+                for i, value in enumerate([102.25, -0.125, 1.5, 0.0625]):
+                    rm.tools[bytes([0, 3, 0, i // 2, i % 2])] = struct.pack("<f", value)
                 offsets=call("cnc_read",kind="tool_offset",number=3)
                 assert "radius_wear" in offsets
+                table = call("cnc_read", kind="tool_offset")
+                assert table["total"] == 32
+                assert [r["number"] for r in table["rows"]] == list(range(1,33))
+                for key in ["length", "length_wear", "radius", "radius_wear"]:
+                    assert table["rows"][2][key] == offsets[key]
+                assert table["rows"][2]["length_wear"] == "-0.125"
+                assert table["rows"][2]["radius_wear"] == "0.0625"
+                assert table["rows"][-1]["length"] == "0"
+                life = call("cnc_read", kind="tool_life", group=2)
+                assert life["total"] == 3
+                assert [row["used"] for row in life["rows"]] == ["11", "22", "33"]
+                assert all(row["group"] == 2 for row in life["rows"])
                 call("change_plan",**param,bit=3,value="1",fail=True)
                 (tmp/"allow-data").touch()
                 for _ in range(120):

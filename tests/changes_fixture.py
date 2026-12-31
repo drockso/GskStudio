@@ -62,8 +62,18 @@ class RM(socketserver.TCPServer):
         if op == 0x61:
             assert args == b"\x02\0"
             return 0, struct.pack("<i", self.pitch)
+        if op == 0x7a:
+            assert args == bytes(1)
+            return 0, struct.pack("<I", 3)
+        if op == 0x72:
+            assert args == bytes([0, 2, 0])
+            return 0, struct.pack("<HI", 1, 200)
+        if op in (0x76, 0x77):
+            path, group, index = struct.unpack("<BHH", args)
+            assert path == 0 and group == 2 and 1 <= index <= 3
+            return 0, struct.pack("<I", index * 11) if op == 0x76 else bytes([1])
         if op == 0x41:
-            assert args[:3] == b"\0\x03\0" and max(args[3:]) < 2
+            assert len(args) == 5 and args[0] == 0 and 1 <= int.from_bytes(args[1:3], "little") <= 32 and max(args[3:]) < 2
             return 0, self.tools.get(args, bytes(4))
         if op in (0x51, 0x31, 0x42, 0x62):
             self.writes.append((op, args))
