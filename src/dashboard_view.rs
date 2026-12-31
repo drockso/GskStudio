@@ -982,6 +982,7 @@ fn dashboard_preview() {
             Some(if i < 7 { 560. * i as f32 } else { 6000. }),
         ]);
     }
+    let mut bit_bounds = None;
     for (name, width, height) in [
         ("overview", 1440, 940),
         ("compact", 1060, 660),
@@ -1001,7 +1002,9 @@ fn dashboard_preview() {
         ("changesreview",1060,720),
         ("changesbits",1060,720),
         ("changesguide",1360,890),
+        ("changestallidle",1400,1150),
         ("changestall",1400,1150),
+        ("changestallother",1400,1150),
         ("changescompact",1060,660),
         ("tools",1060,660),
         ("journal",1060,660),
@@ -1054,7 +1057,8 @@ fn dashboard_preview() {
             app.page = Page::Changes;
             app.modal = Dialog::None;
             use crate::{changes::{Entry, Origin, Sample, Status}, gskrm::data::{Kind, Scalar, Target}};
-            let bit_preview = matches!(name, "changesbits" | "changesguide" | "changesreview" | "changescompact" | "changestall");
+            let bit_preview = name.starts_with("changestall")
+                || matches!(name, "changesbits" | "changesguide" | "changesreview" | "changescompact");
             if bit_preview {
                 app.lib.model = Model::Mdi;
                 let _ = app.change_event(crate::changes::Event::Kind(Kind::SetParamValue));
@@ -1083,8 +1087,14 @@ fn dashboard_preview() {
             p.value = "1".into();
             p.review = (name=="changesreview").then(||sample.review("1").unwrap());
             p.sample = Some(sample);
-            if matches!(name, "changescompact" | "changestall") {
+            if name == "changescompact" || name.starts_with("changestall") {
                 p.parameter_query.clear();
+            }
+            if name == "changestallidle" {
+                p.bit.clear();
+                p.value.clear();
+            } else if name == "changestallother" {
+                p.bit = "7".into();
             }
             if name == "changesguide" {
                 p.sample = None;
@@ -1182,6 +1192,17 @@ fn dashboard_preview() {
                 );
                 assert!(matches!(events.as_slice(),[Msg::DismissMenu]),"{name} {key:?} {events:?}");
             }
+        }
+        if name.starts_with("changestall") {
+            fn find_bits(layout: Layout<'_>) -> Option<Rectangle> {
+                let rect = layout.bounds();
+                if rect.height < 90. && rect.width > 600. && layout.children().count() == 8 {
+                    return Some(rect);
+                }
+                layout.children().find_map(find_bits)
+            }
+            let rect = find_bits(Layout::new(&node)).expect("bit buttons");
+            assert_eq!(rect, *bit_bounds.get_or_insert(rect), "{name}");
         }
         let rgba = Headless::screenshot(&mut r, Size::new(width, height), 1., Color::WHITE);
         assert_eq!(rgba.len(), (width * height * 4) as usize);

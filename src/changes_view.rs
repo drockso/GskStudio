@@ -511,12 +511,21 @@ impl Studio {
                     );
                 }
                 form = form.push(bits);
-                if let Some(b @ 0..=7) = p.bit.parse().ok().or(p.hint_bit) {
-                    let note = notes[b].as_ref();
-                    form = form.push(txt(bit_description(b, note), 14., if note.is_some() { INK } else { AMBER }));
-                } else if byte.is_none() {
-                    form = form.push(txt(tr("Наведите на бит, чтобы увидеть его назначение"), 13., SUB));
-                }
+                // Keep the eight click targets stationary as the description
+                // changes. Two lines fit here; longer translations can scroll.
+                let (description, color) = match p.bit.parse().ok().or(p.hint_bit) {
+                    Some(b @ 0..=7) => {
+                        let note = notes[b].as_ref();
+                        (bit_description(b, note), if note.is_some() { INK } else { AMBER })
+                    }
+                    _ => (tr("Наведите на бит, чтобы увидеть его назначение").to_owned(), SUB),
+                };
+                form = form.push(
+                    list(container(txt(description, 14., color).width(Fill))
+                        .padding(iced::Padding::default().right(10)))
+                        .width(Fill)
+                        .height(38),
+                );
                 if byte.is_none() {
                     next = next.push(space::horizontal());
                 } else if p.bit.is_empty() {
@@ -581,7 +590,7 @@ impl Studio {
                     minimum += if manual { 76. } else { 44. };
                 }
                 if k == Kind::SetParamBitValue {
-                    minimum += 104.;
+                    minimum += 124.;
                 }
                 if p.result.is_some() {
                     minimum += 60.;
