@@ -1064,7 +1064,7 @@ mod tests {
                 let _ = app.change_event(Event::PickParameter(n.number, n.bit));
                 assert_eq!(app.changes.index, n.number, "{model}");
                 assert_eq!(app.changes.hint_bit, n.bit);
-                if model != Model::Mdi {
+                if model != Model::Mdi || n.bit.is_some() {
                     assert_eq!(app.changes.kind == SetParamBitValue, n.bit.is_some());
                     assert_ne!(app.changes.scope(), Scope::Manual, "{model} {}", n.number);
                 }
@@ -1119,7 +1119,7 @@ mod tests {
         let _ = app.change_event(Event::ParameterQuery("B000".into()));
         assert!(app.changes.parameters(app.lib.model).is_empty());
         let _ = app.change_event(Event::ParameterQuery(String::new()));
-        assert_eq!(app.changes.parameters(app.lib.model).len(), nc::mdi_notes().count());
+        assert_eq!(app.changes.parameters(app.lib.model).len(), nc::guide_notes(Model::Mdi).count());
         for lang in Language::ALL {
             lang.activate_local();
             let note = nc::mdi_notes().next().unwrap();

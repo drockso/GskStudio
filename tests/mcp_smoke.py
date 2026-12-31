@@ -251,6 +251,12 @@ def run(host, tmp, cnc):
         assert not {"navigate","dialog","studio_state","editor","dashboard"} & names
         assert call("capabilities")["api"]==2
         assert call("parameter_lookup",query="0701")["rows"][0]["number"]=="0701"
+        result = call("parameter_lookup", query="P0701.3")
+        assert result["total"] == 1
+        bit = result["rows"][0]
+        assert bit["number"] == "0701" and bit["bit"] == 3 and bit["code"] == "MODBUS"
+        assert "Modbus TCP" in bit["description"]
+        assert call("parameter_lookup", query="P0701.7")["total"] == 0
         assert not call("projects","list")["projects"]
         pid=call("projects","create",name="v2")["projects"][0]["id"]
         call("project_add",project_id=pid,path=str(path))

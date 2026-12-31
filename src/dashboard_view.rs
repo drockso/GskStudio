@@ -999,6 +999,10 @@ fn dashboard_preview() {
         ("changes", 1360, 830),
         ("changessmall",1060,660),
         ("changesreview",1060,720),
+        ("changesbits",1060,720),
+        ("changesguide",1360,890),
+        ("changestall",1400,1150),
+        ("changescompact",1060,660),
         ("tools",1060,660),
         ("journal",1060,660),
         ("macros",1060,660),
@@ -1050,10 +1054,16 @@ fn dashboard_preview() {
             app.page = Page::Changes;
             app.modal = Dialog::None;
             use crate::{changes::{Entry, Origin, Sample, Status}, gskrm::data::{Kind, Scalar, Target}};
+            let bit_preview = matches!(name, "changesbits" | "changesguide" | "changesreview" | "changescompact" | "changestall");
+            if bit_preview {
+                app.lib.model = Model::Mdi;
+                let _ = app.change_event(crate::changes::Event::Kind(Kind::SetParamValue));
+                let _ = app.change_event(crate::changes::Event::Index("0701".into()));
+            }
             let p = &mut app.changes;
             let sample = Sample {
                 ip: [192,0,2,1].into(), model:"980MDi-H".into(), at:std::time::Instant::now(),
-                target: Target{kind:Kind::SetParamBitValue,index:777,axis:Some(2),bit:Some(3)},
+                target: Target{kind:Kind::SetParamBitValue,index:if bit_preview {701} else {777},axis:Some(if bit_preview {0} else {2}),bit:Some(3)},
                 raw: Scalar::Integer(117),
             };
             p.rows = [Origin::MCP, Origin::GUI].into_iter().enumerate().map(|(i,source)| Entry {
@@ -1064,12 +1074,23 @@ fn dashboard_preview() {
                 raw_before:None,raw_expected:None,raw_observed:None,status:Status::Verified,error:None,
             }).collect();
             p.kind = sample.target.kind;
-            p.index = "0777".into();
-            p.axis = 2;
+            if !bit_preview {
+                p.index = "0777".into();
+                p.axis = 2;
+            }
+            p.parameters_hidden = name == "changesbits";
             p.bit = "3".into();
             p.value = "1".into();
             p.review = (name=="changesreview").then(||sample.review("1").unwrap());
             p.sample = Some(sample);
+            if matches!(name, "changescompact" | "changestall") {
+                p.parameter_query.clear();
+            }
+            if name == "changesguide" {
+                p.sample = None;
+                p.bit.clear();
+                p.value.clear();
+            }
         }
         match name{
             "tools"=>{

@@ -152,7 +152,7 @@ const SPECS: &[(&str, &str, &str, &str)] = &[
         "parameter_lookup",
         "query",
         "offset limit",
-        "Offline parameter dictionary for the operator's configured controller.",
+        "Offline parameter dictionary for the operator's configured controller. Search by number, bit (P0701.3), mnemonic or description. Missing bits are undocumented, not necessarily reserved.",
     ),
     (
         "snapshot_list",

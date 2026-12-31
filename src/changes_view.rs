@@ -42,6 +42,17 @@ fn input<'a>(title: &'static str, hint: &str, v: &'a str, msg: fn(String) -> E) 
     .spacing(5)
     .width(Fill)
 }
+fn bit_description(bit: usize, note: Option<&crate::nc::Note>) -> String {
+    let Some(n) = note else {
+        return format!("#{bit}  ·  {}", tr("Нет описания для этой модели и версии справочника"));
+    };
+    if n.code == "-" {
+        format!("#{bit}  ·  {}", n.text)
+    } else {
+        format!("#{bit}  ·  {}  ·  {}", n.code, n.text)
+    }
+}
+
 impl Studio {
     fn parameter_picker(&self) -> El<'_> {
         let p = &self.changes;
@@ -68,8 +79,7 @@ impl Studio {
             let mut summary = column![toggle].spacing(4);
             if let Some(number) = selected
                 && let Some(n) = crate::nc::guide_notes(model).find(|n| {
-                    n.number.parse::<u16>() == Ok(number)
-                        && (n.bit.is_none() || n.bit == p.bit.parse().ok().or(p.hint_bit))
+                    n.number.parse::<u16>() == Ok(number) && n.bit.is_none()
                 })
             {
                 summary = summary.push(txt(n.text, 13., SUB));
@@ -111,7 +121,7 @@ impl Studio {
         for (i, n) in found.into_iter().enumerate() {
             let active = selected.is_some()
                 && selected == n.number.parse::<u16>().ok()
-                && (n.bit.is_none() || n.bit == p.bit.parse().ok().or(p.hint_bit));
+                && n.bit == p.bit.parse().ok().or(p.hint_bit);
             let id = n
                 .bit
                 .map_or_else(|| n.number.to_owned(), |b| format!("{}.{}", n.number, b));
@@ -152,7 +162,7 @@ impl Studio {
                 line(LINE_COLOR),
                 list(items)
                     .id("change-parameters")
-                    .height((self.height * 0.21).clamp(124., 236.))
+                    .height(Fill)
             ]
             .spacing(6),
         )
@@ -163,6 +173,10 @@ impl Studio {
     }
 
     pub(super) fn changes_view(&self) -> El<'_> {
+        iced::widget::responsive(move |size| self.changes_form(size.height)).into()
+    }
+
+    fn changes_form(&self, available: f32) -> El<'_> {
         let p = &self.changes;
         let k = p.kind;
         let scope = p.scope();
@@ -172,6 +186,13 @@ impl Studio {
         } else {
             k
         };
+        let expanded = k.parameter() && p.review.is_none() && !p.parameters_hidden;
+        let journal = || action(
+            tr("Журнал изменений"),
+            "history",
+            false,
+            Msg::Workspace(Route::Journal(2)),
+        );
         let mut form = column![
             row![
                 bold(label(parameter), 17., INK).width(Fill),
@@ -222,7 +243,9 @@ impl Studio {
             let change = review.change;
             let number = change.target.address();
             form = form.push(bold(tr("Подтверждение записи"), 16., INK));
-            if change.target.bit.is_some() {
+            if let Some(b) = change.target.bit {
+                let notes = crate::nc::bit_notes(self.lib.model, change.target.index);
+                form = form.push(txt(bit_description(b as usize, notes[b as usize].as_ref()), 14., INK));
                 form = form.push(txt(
                     format!(
                         "{}   {} → {}",
@@ -368,15 +391,18 @@ impl Studio {
                 .as_ref()
                 .map(|s| s.raw.to_string())
                 .unwrap_or("—".into());
-            let readout = row![
+            let mut readout = row![
                 txt(tr("Текущее значение"), 13., SUB),
                 bold(current, 17., INK).font(rows::MONO)
             ]
             .spacing(8)
             .align_y(Center);
+            if k.parameter() {
+                readout = readout.push(space::horizontal()).push(journal().padding([5, 10]));
+            }
             form = form.push(
                 container(readout)
-                    .padding([10, 14])
+                    .padding([if k.parameter() { 5 } else { 10 }, 14])
                     .style(fill(SOFT, 10.))
                     .width(Fill),
             );
@@ -392,40 +418,64 @@ impl Studio {
                     crate::gskrm::data::Scalar::Integer(v) => Some(v as u8),
                     _ => None,
                 });
+                let notes = p.index.trim().trim_start_matches('#').parse().ok()
+                    .map(|number| crate::nc::bit_notes(self.lib.model, number))
+                    .unwrap_or_default();
                 let mut bits = Row::new().spacing(5);
                 for b in (0..8).rev() {
                     let active = p.bit == b.to_string();
                     let hint = p.hint_bit == Some(b) && p.bit.is_empty();
                     let color = if active || hint { VIOLET } else { INK };
-                    let val = if active {
-                        p.value.clone()
-                    } else {
-                        byte.map_or("—".to_owned(), |v| ((v >> b) & 1).to_string())
+                    let val = match byte.map(|v| (v >> b) & 1) {
+                        Some(old) if active => format!("{old} → {}", p.value),
+                        Some(old) => old.to_string(),
+                        None => "—".to_owned(),
                     };
+                    let note = notes[b].as_ref();
+                    let code = note.map(|n| n.code).filter(|s| *s != "-")
+                        .unwrap_or(if note.is_some() { "•" } else { "—" });
+                    let key = button(
+                        column![
+                            txt(format!("#{b}"), 11., SUB),
+                            bold(code, 11., if note.is_some() { VIOLET } else { SUB }),
+                            bold(val, 16., color).font(rows::MONO)
+                        ]
+                        .align_x(Center)
+                        .spacing(2)
+                        .width(Fill),
+                    )
+                    .width(Fill)
+                    .padding([6, 1])
+                    .style(btn(
+                        if active { TINT } else { WHITE },
+                        SOFT,
+                        if active || hint { VIOLET } else { EDGE },
+                        color,
+                        8.,
+                    ))
+                    .on_press_maybe(byte.map(|_| edit(E::Bit(b.to_string()))));
                     bits = bits.push(
-                        button(
-                            column![
-                                txt(format!("#{b}"), 11., SUB),
-                                bold(val, 16., color).font(rows::MONO)
-                            ]
-                            .align_x(Center)
-                            .spacing(3)
-                            .width(Fill),
+                        tooltip(
+                            key,
+                            container(txt(bit_description(b, note), 13., WHITE))
+                                .max_width(360)
+                                .padding([9, 12])
+                                .style(fill(INK, 7.)),
+                            tooltip::Position::FollowCursor,
                         )
-                        .width(Fill)
-                        .padding([6, 1])
-                        .style(btn(
-                            if active { TINT } else { WHITE },
-                            SOFT,
-                            if active || hint { VIOLET } else { EDGE },
-                            color,
-                            8.,
-                        ))
-                        .on_press_maybe(byte.map(|_| edit(E::Bit(b.to_string())))),
+                        .gap(12),
                     );
                 }
                 form = form.push(bits);
-                if p.bit.is_empty() {
+                if let Some(b @ 0..=7) = p.bit.parse().ok().or(p.hint_bit) {
+                    let note = notes[b].as_ref();
+                    form = form.push(txt(bit_description(b, note), 14., if note.is_some() { INK } else { AMBER }));
+                } else if byte.is_none() {
+                    form = form.push(txt(tr("Наведите на бит, чтобы увидеть его назначение"), 13., SUB));
+                }
+                if byte.is_none() {
+                    next = next.push(space::horizontal());
+                } else if p.bit.is_empty() {
                     next = next
                         .push(txt(tr("Выберите бит для изменения"), 13., SUB))
                         .push(space::horizontal());
@@ -477,14 +527,28 @@ impl Studio {
             controls = controls.push(self.tool_card());
         }
         if k.column().is_none() || !p.index.is_empty() || p.result.is_some() {
-            controls = controls.push(container(form).padding(18).width(Fill).style(card));
+            let mut pane = container(form).padding(18).width(Fill).style(card);
+            if expanded {
+                // A vertical Scrollable gives its child unbounded height. Constrain
+                // the form to the actual viewport so the list can take the rest
+                // after iced measures the controls, including wrapped bit labels.
+                let mut minimum = 504.;
+                if !p.index.trim().is_empty() {
+                    minimum += if manual { 76. } else { 44. };
+                }
+                if k == Kind::SetParamBitValue {
+                    minimum += 104.;
+                }
+                if p.result.is_some() {
+                    minimum += 60.;
+                }
+                pane = pane.height((available - 4.).max(minimum));
+            }
+            controls = controls.push(pane);
         }
-        controls = controls.push(action(
-            tr("Журнал изменений"),
-            "history",
-            false,
-            Msg::Workspace(Route::Journal(2)),
-        ));
+        if !k.parameter() || p.review.is_some() {
+            controls = controls.push(journal());
+        }
         list(controls).into()
     }
 }

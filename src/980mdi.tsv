@@ -61,9 +61,9 @@
 0600	-	GTT SGB	Способ переключения диапазонов шпинделя	Spindle gear change mode	Spindelgangwechsel	Cambio de gama del husillo	Changement de gamme de broche	主轴换挡方式
 0650	-	PRPD PLA	Управление осями от ПЛК и источник скорости быстрого хода	PLC axis control and rapid rate source	SPS-Achssteuerung und Eilgangquelle	Control de ejes por PLC y origen del rápido	Commande des axes par automate et source du rapide	PLC轴控与快速速度来源
 0700	-	CHPW	Контроль стабильности напряжения питания	Supply voltage monitoring	Spannungsüberwachung	Control de tensión	Surveillance de tension	电压稳定性检测
-0701	-	EXTIO	Внешние удалённые входы и выходы	Remote I/O	Dezentrale E/A	E/S remotas	E/S déportées	远程输入输出
+0701	-	EXTIO	Удалённые входы и выходы, связь по сети	Remote I/O and network communication	Dezentrale E/A und Netzwerk	E/S remotas y red	E/S déportées et réseau	远程输入输出和网络通信
 0760	-	ALK APC	Подключение сервопривода и абсолютного энкодера	Drive connection and absolute encoder	Servoantrieb und Absolutgeber	Servo y encoder absoluto	Servomoteur et codeur absolu	伺服驱动与绝对编码器
-0780	-	GSKLINK GLM_CRC	Связь по шине GSK-Link и контроль CRC	GSK-Link bus and CRC	GSK-Link und CRC-Prüfung	GSK-Link y verificación CRC	GSK-Link et contrôle CRC	GSK-Link与CRC校验
+0780	-	GSKLINK GLM_CRC	Шина GSK-Link, контроль CRC и удалённый мониторинг	GSK-Link bus, CRC and remote monitoring	GSK-Link, CRC und Fernüberwachung	GSK-Link, CRC y supervisión remota	GSK-Link, CRC et surveillance à distance	GSK-Link、CRC校验和远程监控
 0800	B032	L2 L1 L0	Язык интерфейса стойки по трём младшим битам (110 — русский)	CNC language in the three low bits	CNC-Sprache, drei niedrigste Bits	Idioma CNC, tres bits inferiores	Langue CN, trois bits de poids faible	界面语言低三位
 0801	-	DISP A45_CAN PROD	Начальный экран, отображение осей и относительных координат	Startup screen, axis and relative position display	Startbild, Achsen und Relativposition	Pantalla inicial, ejes y posición relativa	Écran initial, axes et position relative	启动画面、轴及相对坐标
 0810	-	MER MCL MKP M30R	Сохранение программы MDI и позиция курсора после M30	MDI retention and cursor after M30	MDI-Speicherung und Cursor nach M30	Conservación de MDI y cursor tras M30	Conservation MDI et curseur après M30	MDI保留与M30后光标

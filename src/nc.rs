@@ -870,11 +870,24 @@ impl Note {
     }
 }
 
-// Lathe dictionaries contain panel numbers only. These are never PRMV offsets.
+// Per-bit rows describe panel numbers only. Keep the 980MDi snapshot address
+// table independent: several bits share one panel number and no PRMV offset.
+pub fn bit_notes(model: Model, number: u16) -> [Option<Note>; 8] {
+    let mut bits = std::array::from_fn(|_| None);
+    for note in guide_notes(model) {
+        if note.number.parse::<u16>() == Ok(number)
+            && let Some(b @ 0..=7) = note.bit
+        {
+            bits[b] = Some(note);
+        }
+    }
+    bits
+}
+
 pub fn guide_notes(model: Model) -> Box<dyn Iterator<Item = Note>> {
     let source = match model {
         Model::Mdc => return Box::new(notes()),
-        Model::Mdi => return Box::new(mdi_notes()),
+        Model::Mdi => include_str!("980mdi-bits.tsv"),
         Model::Unselected => return Box::new(std::iter::empty()),
         Model::Tdc => include_str!("980tdc.tsv"),
         Model::Ttc => include_str!("980ttc.tsv"),
@@ -883,7 +896,7 @@ pub fn guide_notes(model: Model) -> Box<dyn Iterator<Item = Note>> {
         Model::Tc => include_str!("988tc.tsv"),
     };
     let lang = Language::active();
-    Box::new(source.lines().map(move |line| {
+    let rows = source.lines().map(move |line| {
         let mut f = line.split('\t');
         Note {
             address: "",
@@ -893,7 +906,12 @@ pub fn guide_notes(model: Model) -> Box<dyn Iterator<Item = Note>> {
             scope: f.next().unwrap(),
             text: f.nth(lang as usize).unwrap(),
         }
-    }))
+    });
+    if model == Model::Mdi {
+        Box::new(mdi_notes().chain(rows))
+    } else {
+        Box::new(rows)
+    }
 }
 
 pub fn guide_search(model: Model, query: &str) -> Vec<Note> {
@@ -924,6 +942,10 @@ pub fn search_notes(model: Model, query: &str, include_address: bool) -> Vec<Not
                 })
         })
         .collect();
+    if model == Model::Mdi {
+        // Put the bit rows directly under the corresponding byte description.
+        found.sort_by_key(|n| n.number);
+    }
     if let Some(id) = number {
         found.sort_by_key(|n| n.number.parse::<u16>() != Ok(id));
     }
@@ -976,8 +998,38 @@ mod tests {
     use super::*;
 
     #[test]
+    fn bit_labels_follow_model_language_and_wire_bit_order() {
+        for language in Language::ALL {
+            language.activate_local();
+            for (model, expected) in Model::ALL.into_iter().zip([139, 135, 132, 159, 187, 212, 268]) {
+                let bits = guide_notes(model).filter(|n| n.bit.is_some()).collect::<Vec<_>>();
+                assert_eq!(bits.len(), expected, "{model}");
+                assert!(bits.iter().all(|n| !n.text.trim().is_empty() && n.text != "-"));
+            }
+            let rows = guide_search(Model::Mdi, "P701.3");
+            assert_eq!(rows.len(), 1);
+            assert_eq!(rows[0].code, "MODBUS");
+            assert!(rows[0].text.contains("Modbus TCP"));
+            assert_eq!(bit_notes(Model::Mdi, 780)[4].as_ref().unwrap().code, "GLINK");
+            assert!(bit_notes(Model::Mdi, 701)[7].is_none());
+            assert!(bit_notes(Model::Mdc, 701)[3].is_none());
+            assert_eq!(bit_notes(Model::Mdi, 187)[7].as_ref().unwrap().scope, "axis");
+            assert_eq!(bit_notes(Model::Tdc, 1)[0].as_ref().unwrap().code, "INI");
+            assert!(bit_notes(Model::Mdi, 1)[0].is_none());
+        }
+        Language::Russian.activate_local();
+        let alarm = bit_notes(Model::Mdi, 172);
+        assert!(alarm[3].as_ref().unwrap().text.contains("0 — вкл., 1 — выкл."));
+        let freq = bit_notes(Model::Mdi, 10);
+        for (i, note) in freq.iter().enumerate() {
+            assert!(note.as_ref().unwrap().text.ends_with(&format!("1 — {} kpps", 1 << i)));
+        }
+        assert!(guide_search(Model::Mdi, "P0800.2")[0].text.contains("110 RU"));
+    }
+
+    #[test]
     fn guides_are_model_specific() {
-        for (model, expected) in Model::ALL.into_iter().zip([223, 159, 224, 271, 305, 372, 439]) {
+        for (model, expected) in Model::ALL.into_iter().zip([223, 294, 224, 271, 305, 372, 439]) {
             let rows = guide_search(model, "");
             assert_eq!(rows.len(), expected, "{model}");
             let mut seen = std::collections::BTreeSet::new();
