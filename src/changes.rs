@@ -439,6 +439,7 @@ pub enum Event {
     Index(String),
     ParameterQuery(String),
     ToggleParameters,
+    ExpandParameter(&'static str, bool),
     PickParameter(&'static str, Option<usize>),
     ParameterMode(Option<Kind>),
     Axis(u8),
@@ -453,12 +454,28 @@ pub enum Event {
     ReadDone(Result<Sample, String>),
     Written(Result<Entry, String>),
 }
+pub struct ParameterGroup {
+    pub number: &'static str,
+    pub parent: Option<nc::Note>,
+    pub children: Vec<nc::Note>,
+    pub open: bool,
+    matches: u8,
+    whole: bool,
+}
+impl ParameterGroup {
+    pub fn visible_bits(&self) -> impl Iterator<Item = &nc::Note> {
+        self.children.iter().filter(|n| {
+            self.whole || n.bit.is_some_and(|b| self.matches & (1 << b) != 0)
+        })
+    }
+}
 #[derive(Default)]
 pub struct Panel {
     pub kind: Kind,
     pub index: String,
     pub parameter_query: String,
     pub parameters_hidden: bool,
+    expanded: std::collections::BTreeMap<&'static str, bool>,
     parameter_spec: Option<(Kind, Scope)>,
     pub hint_bit: Option<usize>,
     pub axis: u8,
@@ -484,6 +501,7 @@ impl Panel {
         self.parameter_spec = None;
         self.hint_bit = None;
         self.parameter_query.clear();
+        self.expanded.clear();
         self.index.clear();
         self.bit.clear();
         self.value.clear();
@@ -508,6 +526,42 @@ impl Panel {
     }
     pub fn parameters(&self, model: Model) -> Vec<nc::Note> {
         nc::search_notes(model, &self.parameter_query, false)
+    }
+    pub fn parameter_groups(&self, model: Model) -> Vec<ParameterGroup> {
+        // Several dictionaries have only bit records. Build their parent from
+        // the complete model, even when the query matches only one child.
+        let mut positions = std::collections::BTreeMap::new();
+        let mut groups = Vec::new();
+        let searching = !self.parameter_query.trim().is_empty();
+        let selected = self.index.trim().trim_start_matches('#').parse::<u16>().ok();
+        for hit in self.parameters(model) {
+            let i = *positions.entry(hit.number).or_insert_with(|| {
+                let open = searching || selected == hit.number.parse().ok();
+                groups.push(ParameterGroup {
+                    number: hit.number,
+                    parent: None,
+                    children: vec![],
+                    open: self.expanded.get(hit.number).copied().unwrap_or(open),
+                    matches: 0,
+                    whole: false,
+                });
+                groups.len() - 1
+            });
+            match hit.bit {
+                Some(b) => groups[i].matches |= 1 << b,
+                None => groups[i].whole = true,
+            }
+        }
+        for note in nc::guide_notes(model) {
+            if let Some(&i) = positions.get(note.number) {
+                if note.bit.is_some() {
+                    groups[i].children.push(note);
+                } else {
+                    groups[i].parent = Some(note);
+                }
+            }
+        }
+        groups
     }
     pub fn read_target(&self) -> Result<Target, String> {
         self.address(if self.kind == Kind::SetParamBitValue {
@@ -640,6 +694,7 @@ impl Studio {
                 return Task::none();
             }
             ParameterQuery(q) if p.kind.parameter() => {
+                p.expanded.clear();
                 p.parameter_query = q;
                 return scroll("change-parameters", 0.);
             }
@@ -674,6 +729,7 @@ impl Studio {
                 p.manual_mode = false;
                 p.index.clear();
                 p.parameter_query.clear();
+                p.expanded.clear();
                 p.axis = 0;
                 p.bit.clear();
                 p.value.clear();
@@ -682,11 +738,16 @@ impl Studio {
                 p.parameters_hidden = !p.parameters_hidden;
                 return Task::none();
             }
+            ExpandParameter(number, open) if p.kind.parameter() => {
+                p.expanded.insert(number, open);
+                return Task::none();
+            }
             PickParameter(number, bit) if p.kind.parameter() => {
-                if !nc::guide_notes(model).any(|n| n.number == number && n.bit == bit) {
+                if !nc::guide_notes(model).any(|n| n.number == number && (bit.is_none() || n.bit == bit)) {
                     return Task::none();
                 }
-                if bit.is_some() && p.kind == data::Kind::SetParamBitValue
+                p.expanded.insert(number, true);
+                if p.kind == data::Kind::SetParamBitValue
                     && p.index.trim().trim_start_matches('#').parse::<u16>().ok() == number.parse().ok()
                 {
                     // Browsing another bit of the same word does not change the axis or the sample.
@@ -701,6 +762,7 @@ impl Studio {
             Index(v) => {
                 if p.kind.parameter() {
                     let number = v.trim().trim_start_matches('#');
+                    p.expanded.clear();
                     p.parameter_query = number.into();
                     p.select_parameter(model, v, None);
                 } else {
@@ -1088,6 +1150,37 @@ mod tests {
         assert_eq!(spec(Model::Tc, 930), None);
         app.changes.reset_connection();
         assert!(app.changes.index.is_empty() && app.changes.read_target().is_err());
+    }
+    #[test]
+    fn parameter_tree() {
+        let mut app = Studio::default();
+        app.page = crate::Page::Changes;
+        for (model, count) in Model::ALL.into_iter().zip([119, 159, 121, 147, 200, 259, 279]) {
+            app.lib.model = model;
+            app.changes.reset_connection();
+            let _ = app.change_event(Event::Kind(SetParamValue));
+            let groups = app.changes.parameter_groups(model);
+            assert_eq!(groups.len(), count, "{model}");
+            assert!(groups.iter().all(|g| !g.open));
+            let g = groups.iter().find(|g| !g.children.is_empty()).unwrap();
+            let _ = app.change_event(Event::PickParameter(g.number, None));
+            assert_eq!(app.changes.kind, SetParamBitValue);
+            assert!(app.changes.parameter_groups(model).iter().any(|g| g.open));
+            let _ = app.change_event(Event::ExpandParameter(g.number, false));
+            assert!(app.changes.parameter_groups(model).iter().all(|g| !g.open));
+            assert_eq!(app.changes.index, g.number);
+        }
+        for (model, query, number, bit) in [
+            (Model::Mdi, "P0701.3", "0701", 3),
+            (Model::Ta, "MODBUS", "0930", 2),
+        ] {
+            app.lib.model = model;
+            let _ = app.change_event(Event::ParameterQuery(query.into()));
+            let groups = app.changes.parameter_groups(model);
+            let g = groups.iter().find(|g| g.number == number).unwrap();
+            assert!(g.open);
+            assert_eq!(g.visible_bits().map(|n| n.bit).collect::<Vec<_>>(), [Some(bit)]);
+        }
     }
     #[test]
     fn parameter_picker() {

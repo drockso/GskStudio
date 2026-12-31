@@ -87,7 +87,7 @@ impl Studio {
             return summary.into();
         }
 
-        let found = p.parameters(model);
+        let found = p.parameter_groups(model);
         let mut header = row![
             toggle,
             field(
@@ -118,43 +118,87 @@ impl Studio {
         if found.is_empty() {
             items = items.push(container(txt(tr("Нет совпадений"), 13., SUB)).padding(10));
         }
-        for (i, n) in found.into_iter().enumerate() {
-            let active = selected.is_some()
-                && selected == n.number.parse::<u16>().ok()
-                && n.bit == p.bit.parse().ok().or(p.hint_bit);
-            let id = n
-                .bit
-                .map_or_else(|| n.number.to_owned(), |b| format!("{}.{}", n.number, b));
-            let mut details = column![].spacing(2).width(Fill);
-            if n.code != "-" {
-                details = details.push(bold(n.code, 12., SUB));
-            }
-            details = details.push(txt(n.text, 13., INK).width(Fill));
-            let mut cells = row![bold(id, 13., VIOLET).font(rows::MONO).width(56), details]
+        for (i, group) in found.into_iter().enumerate() {
+            let number = group.number;
+            let current = selected.is_some() && selected == number.parse::<u16>().ok();
+            let has_bits = !group.children.is_empty();
+            let bg = if current { TINT } else if i % 2 == 0 { SOFT } else { WHITE };
+            let mut cells = row![bold(number, 13., VIOLET).font(rows::MONO).width(46)]
                 .align_y(Center)
                 .spacing(8);
-            if !n.scope.is_empty() {
-                cells = cells.push(badge(n.scope_label(), VIOLET, TINT));
+            let mut details = Column::new().spacing(2).width(Fill);
+            if let Some(n) = &group.parent {
+                if n.code != "-" {
+                    details = details.push(bold(n.code, 12., SUB));
+                }
+                details = details.push(txt(n.text, 13., INK).width(Fill));
+            } else {
+                let codes = group.children.iter().filter(|n| n.code != "-")
+                    .map(|n| n.code).collect::<Vec<_>>().join("   ");
+                details = details.push(bold(
+                    if codes.is_empty() { tr("Битовый").to_string() } else { codes },
+                    13., INK,
+                ));
             }
-            items = items.push(
-                button(cells)
-                    .width(Fill)
-                    .padding([7, 9])
-                    .style(btn(
-                        if active {
-                            TINT
-                        } else if i % 2 == 0 {
-                            SOFT
-                        } else {
-                            WHITE
-                        },
-                        TINT,
-                        if active { LILAC } else { Color::TRANSPARENT },
-                        INK,
-                        7.,
-                    ))
-                    .on_press_maybe((!active).then_some(edit(E::PickParameter(n.number, n.bit)))),
+            cells = cells.push(details);
+            if has_bits {
+                cells = cells.push(badge(
+                    format!("{} · {}", tr("Биты"), group.visible_bits().count()), VIOLET, TINT,
+                ));
+            }
+            if let Some(n) = group.parent.as_ref().or(group.children.first())
+                && !n.scope.is_empty()
+            {
+                cells = cells.push(badge(n.scope_label(), SUB, WHITE));
+            }
+            let mut parent = Row::new().align_y(Center);
+            if has_bits {
+                parent = parent.push(
+                    button(icon(if group.open { "down" } else { "right" }, 15., VIOLET))
+                        .padding(8)
+                        .style(btn(bg, LILAC, Color::TRANSPARENT, VIOLET, 6.))
+                        .on_press(edit(E::ExpandParameter(number, !group.open))),
+                );
+            } else {
+                parent = parent.push(space::horizontal().width(31));
+            }
+            let click = if current && has_bits {
+                E::ExpandParameter(number, !group.open)
+            } else {
+                E::PickParameter(number, None)
+            };
+            parent = parent.push(
+                button(cells).width(Fill).padding([7, 6])
+                    .style(btn(bg, TINT, Color::TRANSPARENT, INK, 7.))
+                    .on_press_maybe((!current || has_bits).then_some(edit(click))),
             );
+            items = items.push(container(parent).width(Fill).style(fill(bg, 7.)));
+            if !group.open {
+                continue;
+            }
+            for n in group.visible_bits() {
+                let Some(b) = n.bit else { continue };
+                let active = current && Some(b) == p.bit.parse().ok().or(p.hint_bit);
+                let mut detail = column![].spacing(2).width(Fill);
+                if n.code != "-" {
+                    detail = detail.push(bold(n.code, 12., VIOLET));
+                }
+                detail = detail.push(txt(n.text, 13., INK).width(Fill));
+                let child = button(
+                    row![
+                        txt(format!("{number}.{b}"), 12., SUB).font(rows::MONO).width(55),
+                        detail,
+                    ].spacing(8).align_y(Center),
+                )
+                .padding([6, 9]).width(Fill)
+                .style(btn(if active { TINT } else { WHITE }, SOFT,
+                    if active { LILAC } else { Color::TRANSPARENT }, INK, 7.))
+                .on_press_maybe((!active).then_some(edit(E::PickParameter(number, Some(b)))));
+                items = items.push(
+                    row![space::horizontal().width(47), txt("└", 14., SUB), child]
+                        .spacing(5).align_y(Center),
+                );
+            }
         }
         container(
             column![
