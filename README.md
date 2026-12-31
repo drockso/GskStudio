@@ -1,230 +1,264 @@
 # GSK Studio
 
-**GSK Studio** — приложение для Windows x64, которое объединяет редактор G-кода, обмен файлами со стойками GSK по Ethernet и наблюдение за станком. Можно открыть УП из SolidCAM, проверить код, отправить его на стойку и сравнить переданный файл с оригиналом.
+**English** · [Русский](README.ru.md)
 
-**[Скачать MSI для Windows x64](https://github.com/drockso/GskStudio/releases/latest)** · [Подключить станок](#работа-с-чпу) · [Настроить SolidCAM](#редактор-g-кода-и-solidcam) · [Подключить MCP](#mcp-сервер) · [Собрать из исходников](#сборка)
+GSK Studio is a Windows x64 desktop app for editing G-code, transferring files over Ethernet and monitoring GSK CNC controllers. Open a program from SolidCAM, review it, send it to the controller and verify the copy against the original.
 
-![Обзор GSK Studio с демонстрационными данными станка](docs/overview.png)
+**[Download the Windows x64 installer](https://github.com/drockso/GskStudio/releases/latest)** · [Connect a CNC](#connect-a-cnc) · [Set up SolidCAM](#g-code-editor-and-solidcam) · [Connect an MCP client](#mcp-server) · [Build from source](#build-from-source)
 
-## Первый запуск
+![GSK Studio showing a CNC dashboard with sample data](docs/overview-en.png)
 
-1. На странице релиза скачайте файл `GskStudio-…-x64.msi` и запустите его. Установка выполняется для текущего пользователя. Откройте **GSK Studio** из меню «Пуск».
-2. Для работы без станка откройте локальный файл в редакторе или добавьте папку проекта. Для подключения по Ethernet выберите модель в настройках и укажите IP-адрес и порт стойки.
-3. Откройте **Файлы → На станке** и запросите список программ. Для наблюдения через GSKRM откройте **Мониторинг → Обзор**. Кнопка «Как включить GSKRM» показывает настройки подключения.
+## Quick start
 
-> **Перед записью на станок** проверьте адрес, выбранную программу и резервную копию. Сохранение вкладки с меткой **CNC** отправляет изменения на стойку. Разрешения на запись через MCP настраиваются отдельно.
+1. Download `GskStudio-…-x64.msi` from the latest release and run it. The installer adds **GSK Studio** to the Start menu for the current Windows user.
+2. To work offline, open a local program in the editor or add a project folder. To connect over Ethernet, select your controller model in **Settings** and enter its IP address and port.
+3. Open **Files → On CNC** and request the program list. For live data, open **Monitoring → Overview**. Select **Enable GSKRM** to see the connection instructions.
 
-## Совместимость
+> **Before writing to a CNC**, verify the controller address, the selected program and your backup. Saving a tab marked **CNC** sends the changes to the controller. MCP clients have separate write permissions.
 
-Основная модель для проверки на оборудовании — GSK980MDi. В приложении есть [справочники семи моделей](docs/parameter-guides.ru.md). Набор доступных операций зависит от прошивки и сетевых служб конкретной стойки. Панель сигналов X/Y предназначена для 980MDi и 980MDi-H. Справочник GR-L содержит описания PA, прямое чтение и запись внутренних параметров приводов пока не поддерживаются.
+## Compatibility
 
-Интерфейс доступен на русском, английском, немецком, испанском, французском и китайском языках. GSK Studio — независимый проект на Rust и Iced.
+The GSK980MDi is the primary controller used for hardware testing. Studio includes [parameter guides for seven models](docs/parameter-guides.ru.md) (in Russian). Available operations depend on the controller firmware and enabled network services. The X/Y signal panel supports the 980MDi and 980MDi-H. The GR-L reference describes PA parameters. Studio cannot yet read or write internal drive settings directly.
 
-## Рабочие разделы
+GSK Studio is an independent project built with Rust and Iced. The interface is available in English, Russian, German, Spanish, French and Chinese.
 
-| Раздел | Что здесь делать |
+## Workspaces
+
+| Workspace | What you can do |
 | --- | --- |
-| Файлы | Переключайтесь между компьютером и станком. Дерево проектов остаётся слева. Кнопка со звездой рядом с «На станке» включает фильтр «Только избранные». Счётчик показывает, сколько файлов осталось из найденных. Нажмите кнопку повторно, чтобы снять фильтр и сохранить поиск. |
-| Редактор | Открывайте локальные документы и УП с меткой CNC. Ctrl+S сохраняет в источник. Для отправки сохранённого локального файла используйте Ctrl+пробел. |
-| Мониторинг | Смотрите обзор, аварии, диагностические значения и регистры PLC. Для 980MDi сразу после обзора доступна панель индикации. При переходе между экранами текущий опрос останавливается. |
-| Наладка | Открывайте параметры выбранной модели, параметры PLC, макропеременные, инструменты, шаг винта и снимки NCDATA. |
-| Журнал | Отбирайте операции по дате, контроллеру, тексту, результату и источнику GUI или MCP. Очистка обычных операций сохраняет аудит записей ЧПУ. |
+| Files | Switch between the PC and the CNC while keeping the project tree visible. The star next to **On CNC** toggles **Favorites only**. The counter shows how many matches remain. Turn the filter off to keep your search. |
+| Editor | Work with local documents and CNC programs. **Ctrl+S** saves to the original location. **Ctrl+Space** opens the transfer dialog for a saved local file. |
+| Monitoring | View status, alarms, diagnostics and PLC registers. On the 980MDi, the CNC panel follows Overview. Switching tabs stops the current poll. |
+| Setup | Look up CNC and PLC parameters, inspect servo information, work with macros, tool offsets and pitch compensation, and compare NCDATA snapshots. |
+| Journal | Filter by date, controller, text, result or source (GUI or MCP). Clearing routine operations preserves the CNC write audit trail. |
 
-В «Наладке» можно искать параметры по номеру, коду или описанию без подключения. В таблице переменных действия появляются у доступных для записи номеров. Независимо от протокола просмотра перед изменением Studio заново читает значение по GSKRM. В «Инструментах» укажите номер и нажмите «Прочитать». Выберите ячейку длины, радиуса или износа для правки. Ресурс группы доступен только для чтения. «Снимки» показывают сохранённые файлы и сравнение версий. Данные в них могут отличаться от текущих показаний.
+Settings covers the connection and interface and links to the MCP server. A green dot in the lower left indicates that the server is running.
 
-В настройках есть подключение, интерфейс и переход к MCP. Состояние сервера видно внизу слева.
+## Connect a CNC
 
-## MCP Сервер
+Select the model and enter the CNC address and port in Settings. The 980MDi uses the 980MDc network profile. Before the first transfer, check the address and program contents. **Setup → Snapshots → Take snapshot** reads files from `/user/NCDATA` and stores them locally. Saved values may differ from live readings.
 
-Включите сервер в настройках и оставьте Studio открытой. Адрес `/mcp` предоставляет 36 инструментов версии 2. Для клиентов, которым нужны `studio_state`, `navigate` или `confirm_send`, используйте [отдельный адрес /mcp/v1](docs/mcp-v1.ru.md). После обновления клиенту может потребоваться обновить список инструментов.
+Studio stores settings, logs, program references and snapshots in `%LOCALAPPDATA%\GSK Studio`. Builds running under the same Windows account share this data.
 
-У каждой версии сервера свой фоновый сеанс. Клиенты одной версии делят между собой документы и задания. Состав проектов копируется при первом обращении. Правки дерева, избранное и выбор языка действуют в рамках этого сеанса. Смена подключения, перезапуск сервера или замена ключа сбрасывают сеансы. Команды MCP не переключают вкладки и не открывают диалоги оператора.
+### Files on the CNC
 
-Файлы на диске и ЧПУ общие. Открытый в редакторе локальный файл обновляется по обычным правилам. Studio ставит обращения к одному IP в общую очередь. Изменения ЧПУ и результаты передач отображаются в журнале с указанием источника. Зеленая точка у кнопки MCP означает, что сервер запущен.
+**Refresh directory** or **F5** requests all three directory listings. Click a directory to open it. Search applies to the selected directory. An exclamation mark indicates that the CNC denied access.
 
-### Подключение на том же компьютере
+| Directory | CNC path | File types |
+| --- | --- | --- |
+| System files | `/user/NCDATA` | PAR, CMP, WMP, TLL, MCO, SPR |
+| Programs | `/user/NCPROG` | CNC |
+| Ladder files | `/user/LDFILE` | LD2, LDX |
 
-- Для Codex нажмите «Конфигурация Codex» в Studio и вставьте блок в `%USERPROFILE%\.codex\config.toml`. Если раздел `[mcp_servers.gsk_studio]` уже есть, замените его. Перезапустите клиент.
-- В другом клиенте добавьте MCP-сервер с транспортом Streamable HTTP. По умолчанию URL равен `http://127.0.0.1:8765/mcp`. Скопируйте ключ кнопкой «Ключ доступа». В поле Bearer token вставьте сам ключ. Если клиент просит HTTP-заголовки, укажите имя `Authorization` и значение `Bearer <ключ>` без угловых скобок.
-- Попросите модель «Вызови capabilities и покажи модель и разрешения без подключения к ЧПУ». В Studio появятся время и имя инструмента. При 401 обновите ключ в клиенте. При ошибке занятого порта выберите другой порт и скопируйте конфигурацию заново.
+Select a file to download or compare it. To upload, choose a directory and click **Send**. When sending a single library file, Studio selects the directory by extension. Batch and project transfers accept CNC programs only.
 
-Ключ даёт доступ к чтению, редактору и настройкам. Для отправки через MCP в Studio включите «Разрешить ИИ изменять файлы и выбирать УП на станке». По умолчанию запись отключена. Выключение разрешения аннулирует подготовленные подтверждения. Ручная отправка доступна всегда. Используйте доверенный клиент и не публикуйте конфигурацию. Ключ хранится в `%LOCALAPPDATA%\GSK Studio\mcp.key`, копируемая конфигурация Codex тоже содержит ключ. Чтобы отозвать доступ, нажмите «Сменить ключ» и обновите нужные клиенты. Отключение сервера прекращает новые вызовы. При остановке сервера Studio запрашивает отмену фоновых операций. Уже переданные данные остаются на ЧПУ.
+System and ladder files keep their original names and require separate confirmation. Check the full destination path, machine compatibility and backup first. SHA-256 verification checks that the bytes match. It cannot verify the machine configuration. The controller determines file access and write permissions.
 
-### Задачи MCP v2
+### Send programs
 
-Схемы и допустимые значения аргументов возвращает `tools/list`. Для файлов на ПК укажите абсолютный путь с буквой диска, для ЧПУ используйте полный путь из `file_list`.
+- **Ctrl+click** toggles a row. **Shift+click** selects a range. **Ctrl+A** selects all visible rows. **Esc** returns to one selection.
+- **Shift+↑/↓** adjusts the range. **Ctrl+↑/↓** adds a row. **Ctrl+Shift+↑/↓** adjusts the range while preserving earlier selections.
+- **Ctrl+Space** or **Send to machine** in the context menu opens the transfer dialog. A separate press of **Enter** or **Space** confirms. The GUI enables overwrite by default.
+- Right-click a folder or project to send all linked CNC programs, including nested folders. The current search filter does not restrict this action. Studio skips other file types.
 
-| Задача | Инструменты |
+Batch transfers require names such as `O1234.CNC`. Studio prepares temporary copies and checks for name conflicts before confirmation. It reads back each uploaded program and verifies its SHA-256 hash. An error stops the queue. Completed transfers remain on the CNC.
+
+During a transfer, **Enter** or **Space** requests cancellation. In a result or warning dialog, either key dismisses the dialog. Deleting or replacing a project requires clicking the corresponding button.
+
+### Replace the selected program
+
+If the CNC returns `0x8018` before writing starts, Studio can temporarily select `O8999.CNC` through GSKRM. You can disable this option in the transfer dialog. If the file is missing (`0x8016`), Studio creates a minimal program with `O8999` and `M30`. Studio reads it back before each switch. If a different program occupies that number, the transfer stops without modifying it. This feature excludes O8999 itself, O0000 (MDI), system files and ladder files.
+
+Studio checks for STOP in any mode, write permission, alarm count and the selected program. On the 980MDi, if the main program query is unavailable, Studio also checks the current block record. It waits for the selection change, retries the write once, verifies the readback hash and then reselects the original program. It sends no cycle-start command.
+
+> The original block position is lost. After an error or cancellation, the temporary program may remain selected. Verify the selected program and its contents on the controller before continuing.
+
+### Edit a program on the CNC
+
+Under **Files → On CNC → Programs**, click to select a row or double-click to open a CNC tab. Right-click for program actions. Deletion requires confirmation for the whole selection. **Select program** changes the selection through GSKRM in STOP without starting a cycle.
+
+**Ctrl+S** checks the source version, writes to the original CNC and verifies the SHA-256 hash. If the source changed, your edits stay in the editor. **Save as…** converts the tab to a local document. Saving a busy program uses the same O8999 procedure as a regular transfer.
+
+## G-code editor and SolidCAM
+
+Double-click a local file, choose **Edit** in the preview or open **G-code editor** from the sidebar. The editor loads text files up to 16 MB. It supports UTF-8 with or without a BOM, Windows-1251 and CRLF, LF or CR line endings. Editing a file with mixed line endings normalizes them to one format.
+
+1. In the Studio editor, select **SolidCAM → Copy path**.
+2. In SOLIDWORKS, open **SolidCAM Settings → GCode Generation → GCode Editing**. Set **Editor for GCode files (*.tap)** to the executable path, usually `%LOCALAPPDATA%\Programs\GSK Studio\gsk-studio.exe`. No command-line arguments are required.
+3. Enable **Open generated GCode** and **Multi-document editor**, save the settings and run **Generate G-code**. Opening generated code does not initiate a CNC transfer.
+
+Studio checks all open files every two seconds, including background tabs. External changes reload automatically. Unsaved edits move to a separate draft tab. Press **Ctrl+S** there and choose a new filename to keep the draft. **F5** reloads open files. Returning to the library keeps tabs open. Library actions use the files on disk.
+
+| Shortcut or control | Action |
 | --- | --- |
-| Возможности и помощь | `capabilities`, `connection_help`, `session_settings` |
-| Проекты и файлы | `projects`, `project_add`, `file_list`, `file_favorite`, `file_read`, `file_compare`, `download` |
-| Программы | `gcode_new`, `gcode_read`, `gcode_search`, `gcode_explain`, `gcode_edit`, `gcode_save_local`, `gcode_close` |
-| Наблюдение | `status_read`, `alarms_read`, `panel_read`, `diagnostic_read`, `monitor_start` |
-| Наладка | `parameter_lookup`, `cnc_read`, `snapshot_list`, `snapshot_capture`, `snapshot_read`, `snapshot_compare` |
-| Запись и выбор УП | `upload_plan`, `program_select_plan`, `files_delete_plan`, `change_plan`, `confirm` |
-| Задания и журнал | `job_status`, `job_cancel`, `history_list` |
+| Ctrl+N / Ctrl+O / Ctrl+S | New, open or save |
+| Ctrl+Shift+S / Ctrl+W | Save a copy or close the tab |
+| Ctrl+F / Ctrl+H | Find or replace with a case-sensitive option |
+| F3 / Shift+F3 | Next or previous match |
+| Ctrl+G | Go to a line. The outline shows up to 500 program headings, tools and stops. |
+| Ctrl+Z / Ctrl+Y | Undo or redo |
+| Ctrl+Plus / Ctrl+Minus | Change text size |
+| N10 | Add block numbers in steps of ten or remove them. Studio does not update references to block numbers and blocks renumbering for some cycles and jumps. Check all jumps before transferring. |
+| Ctrl+Space | Review a local upload. Use Ctrl+S to write back from a CNC tab. |
 
-1. Для поиска на стойке вызовите `file_list(location="cnc", directory="programs", query="O1006")`. Для проекта используйте `location="pc"` и `project_id` из `projects(action="list")`.
-2. `file_read` возвращает `document_id`, номер ревизии и хеш. `gcode_edit` принимает ревизию и текст целиком или массив правок строк. Нумерация строк начинается с единицы. В выдаче с постраничным просмотром `offset` начинается с нуля.
-3. Для локального сохранения используйте `gcode_save_local`. Для записи открытой УП обратно на ЧПУ укажите в `upload_plan` идентификатор документа, текущую ревизию, `expected_hash` из `source_hash` и `overwrite=true`. Если на стойке уже другая версия, запись прервётся.
-4. Для отправки с диска в `upload_plan` передайте `paths` или `folder_id`. Замена по умолчанию выключена. Только `reload=true` вместе с `overwrite=true` разрешает временный выбор O8999 при занятой УП. Для удаления передайте полные пути из одного каталога в `files_delete_plan`. `program_select_plan` принимает одно имя УП.
-5. Проверьте адрес, назначение и содержимое плана. Только по поручению оператора вызовите `confirm(token=…)`. Для системных файлов и Ladder также передайте `allow_data=true`. Системные файлы требуют обоих разрешений. План файлов действует 120 секунд. При подготовке нового плана предыдущий заменяется.
-6. Если ответ содержит `job_id`, проверяйте `job_status(job_id=…)` до завершения. Сеанс хранит последние 12 результатов. `job_cancel` запрашивает отмену. После потери ответа проверьте журнал и состояние ЧПУ перед повторной попыткой.
+[GSK network error codes](GSK-ERRORS.md)
 
-На 980MDi и 980MDi-H в разделе «Наладка → Параметры PLC» выберите группу и нажмите «Прочитать» или F5. K0000–K0079 читаются через GSKRM с отображением битов от 7 до 0. D0000–D0999, T000–T199 и C000–C199 читаются через Modbus TCP (порт 502, FC03). Studio показывает 32-битное целое со знаком и HEX, считая первое слово младшим. Соответствие T и C уставкам DT и DC не подтверждено. У каждой группы своё время чтения. Поиск принимает номер или адрес, например K0011.
+## Monitoring
 
-В «Наладка → Параметры сервоприводов» на 980MDi и 980MDi-H нажмите «Прочитать» или F5. Modbus TCP возвращает информацию об оборудовании, нагрузке и люфте. Символ # обозначает слот без подтверждённой привязки к оси. GSKRM читает настройки осей ЧПУ по именам из P1020, включая настроенные неактивные оси. В MCP v2 эти данные доступны через `cnc_read(kind="servo")`.
+### Overview
 
-Для 980MDi таблица запрашивает 32 осевых параметра из справочника ЧПУ. Нажатие на полученное значение открывает «Параметры ЧПУ» с выбранной осью и повторным чтением. Запись требует отдельного подтверждения и разрешения стойки.
+Studio reads the 980MDi over GSKRM on TCP port 6000. **Enable GSKRM** displays the 980MDi-H instructions even when offline. Press **Esc** to close them.
 
-«GR-L · PA» — независимый справочник по [руководству GSK GR-L, январь 2024, раздел 7.1](https://www.gsk.com.cn/uploadfiles/2024/02/GR-L%E7%B3%BB%E5%88%97%E6%80%BB%E7%BA%BF%E5%BC%8F%E4%BA%A4%E6%B5%81%E4%BC%BA%E6%9C%8D%E9%A9%B1%E5%8A%A8%E5%8D%95%E5%85%83%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C2024%E5%B9%B41%E6%9C%88%E7%AC%AC5%E7%89%880219%E5%AE%9A.pdf). Модель двигателя сама по себе не подтверждает модель привода. Столбцы A и B показывают только импортированные значения по номеру (например, PA156 или 156). Перед сравнением проверьте соответствие модели и версии привода.
+Opening Overview starts polling with a target interval of 100 ms. Absolute coordinates, actual feed and spindle speed update each cycle. Studio spreads other readings across ten cycles. Time counters, file and log counts and permissions refresh about every four seconds. Axis properties and table sizes refresh about every 30 seconds. Leaving the tab stops polling.
 
-В «Копии и сравнение» можно скачать готовые файлы SPR из `/user/SERVO` без перезаписи существующих файлов на ПК. Список для MCP доступен через `cnc_read(kind="servo_backups")`. Расшифровка бинарных SPR и прямое чтение внутренних настроек приводов пока не поддерживаются. Для сравнения двух таблиц используйте UTF-8 CSV или TSV без кавычек, по одной строке на номер, например `0001;122;Модель двигателя`. Сравниваются текстовые представления значений по номеру.
+- **Overview** shows mode, program, block, tool, speeds, coordinates and counters. Hover over G and M codes for explanations. Operating and cutting times appear in hours and minutes.
+- **Alarms** shows counters and up to 12 active messages. Pause monitoring and click **Read** to load the full history, 50 entries per page.
+- **Diagnostics** shows read duration, actual polling interval, supported functions and error codes. Read a diagnostic value or PLC register by number, or select the unit for raw GSKRM time counters (milliseconds by default).
 
-При чтении K Studio запрашивает у стойки имя работающей схемы через GetRunLdFile, читает заголовок и таблицы символов LD2 из `/user/LDFILE` и повторно сверяет имя. Нажмите на строку K, чтобы раскрыть биты. Поиск по адресу с точкой, коду или тексту раскрывает совпадения. Описания отображаются на языке файла. Если схема недоступна, значения K остаются видны. Для чтения LD2 не требуется установка GSKLadder.
+Monitoring is read-only. Requests run sequentially, so the values can represent different instants. Verify machine state at the CNC panel.
 
-В MCP ответ для группы K включает `active_ladder` и `rows[].bits` с адресуемыми по номеру бита кодами, комментариями и значениями. При ошибке загрузки подписей возвращается `ladder_error`. Вызов `cnc_read(kind="plc_parameters", bank="K", from=10, to=19, nonzero=true)` вернёт ненулевые байты этого диапазона. Без границ и фильтра читается вся выбранная группа. Для записи через GSKRM раскройте K0010–K0079 и нажмите «Изменить» рядом с битом. Проверьте назначение бита, адрес стойки и весь байт перед подтверждением. На физической стойке запись пока не проверена. K0000–K0009, D, T и C доступны только для чтения.
+### CNC panel
 
-В MCP v2 разрешение на запись битов PLC по умолчанию выключено и независимо от прав на файлы и параметры ЧПУ. Только по прямому запросу оператора подготовьте изменение через `change_plan(kind="plc_bit", number=11, bit=0, value="1")`, сверьте `raw_before` и `raw_expected`, затем подтвердите токен один раз через `confirm`. При отзыве разрешения план становится недействительным. Studio запрашивает STOP, отсутствие аварий и право записи, перечитывает весь байт перед отправкой и проверяет его после. Запись байта не атомарна относительно других клиентов, исключите одновременные изменения. При потере ответа проверьте фактическое состояние и журнал перед дальнейшими действиями.
+Select the 980MDi model in Settings. Studio remembers the panel layout, either **980MDi-H** (default) or **980MDi**. The two can report the same GSKRM identifier. Layout affects the START input and conveyor indicators. The 980MDc does not support this view.
 
-В «Наладка → Инструменты» кнопка «Прочитать» загружает все строки коррекций H/D. Для изменения нажмите на нужную ячейку. Studio перечитает её перед правкой. На вкладке «Ресурс» укажите группу. В MCP используйте `cnc_read(kind="tool_offset")` для всей таблицы и `cnc_read(kind="tool_life", group=2)` для группы. Для отдельной строки можно передать `number` или `tool_index` соответственно.
+Opening the tab starts monitoring with a 100 ms target interval. **Pause monitoring** keeps the last snapshot. Leaving the page stops polling. Studio does not request RemoteMau control or send key presses.
 
-`cnc_read(kind="macro", from=500, to=524, protocol="gskrm")` читает диапазон. Для всех доступных переменных укажите `range="all"` вместо границ. Системные переменные требуют GSKRM. `cnc_read(kind="tool_offset", number=3)` возвращает четыре коррекции. История аварий доступна через `alarms_read(scope="history")`. Для длительного наблюдения запустите `monitor_start(stream="status")` и остановите его через `job_cancel`.
+- Green marks an active Y lamp. Purple with a keyboard icon marks an active X input. Hover for the address and bit. Ladder revisions can change signal meanings. A lamp alone cannot confirm motion or equipment readiness.
+- **PLC signals** shows X0–X127 and Y0–Y127 in groups of 16 rows and the last 32 changes between snapshots. Timestamps record when the PC received the data. Short pulses can fall between polls. Check the last snapshot time after errors.
+- MCP v2 provides `panel_read`. Set `include_raw=true` to include both byte arrays. For v1, use `navigate` with `panel`, then `panel.read`. The layout accepts `980MDi-H` or `980MDi`. Watch, stop and refresh affect only the separate MCP reading session.
 
-### Изменение параметров
+## Setup
 
-Для параметров и отдельных битов Studio использует модель из настроек и сверяет её с ответом GSKRM по TCP 6000. Для других операций на этой вкладке сохраняется поддержка семейства 980MDi. Чтение и запись параметров всех семи моделей проверены на имитаторе. Возможность работы с реальной стойкой зависит от поддержки команд её прошивкой. Выберите операцию, введите номер и нажмите «Прочитать». Укажите новое значение, нажмите «Проверить» и сверьте адрес, исходное и новое значения. Кнопка «Записать» отправляет команду. Esc на экране подтверждения возвращает к вводу.
+### CNC parameters
 
-| Функция | Номер и данные |
+Search by number, bit, code or description without connecting. Bit tooltips also work offline. In MCP, call `parameter_lookup(query="P0701.3")`. PRMV 1/4 labels use the 980MDc reference. Studio can compare unknown binary formats in hex.
+
+The 980MDi reference includes 152 entries from section 3.1 of the 2022 Chinese manual (PDF pages 389–403) and seven notes from V5.61-H controller screens. Values use raw controller units. The manual does not provide a PRMV 1/6 address map. An ≈ marks tentative mappings based on panel photos, field order and snapshot data. Verify these on your controller. Filter by description to hide unlabeled entries.
+
+Studio reads existing custom labels from `labels-prmv-1-6.json` in the machine's snapshot folder. Standalone files use automatic labels only. Labels have no effect on snapshot bytes or CNC transfers.
+
+### Tools and macro variables
+
+In **Setup → Tools**, click **Read** to load all H/D offsets. Select a length, radius or wear cell to edit it. Studio reads it again first. Under **Life**, enter a group number for read-only tool life data. Use `cnc_read(kind="tool_offset")` for the full table or add `number=3` for the four offsets of tool 3. Use `cnc_read(kind="tool_life", group=2)` for a group or add `tool_index` for a single row.
+
+The macro table shows actions for writable numbers. Studio always reads the current value again through GSKRM before editing, regardless of the viewing protocol. Use `cnc_read(kind="macro", from=500, to=524, protocol="gskrm")` for a range or replace the bounds with `range="all"`. System variables require GSKRM.
+
+### PLC parameters
+
+On the 980MDi and 980MDi-H, select a bank under **Setup → PLC parameters** and click **Read** or press **F5**. Each bank has its own timestamp. Search by number or address, such as `K0011`.
+
+| Bank | Source | Display |
+| --- | --- | --- |
+| K0000–K0079 | GSKRM | Bytes with bits 7 through 0 |
+| D0000–D0999, T000–T199, C000–C199 | Modbus TCP, port 502, FC03 | Signed 32-bit integers and hex, low word first |
+
+The mapping of T and C to DT and DC presets is unconfirmed. When reading K, Studio queries `GetRunLdFile`, reads LD2 symbols from `/user/LDFILE` and verifies the active ladder name again. Expand a row or search by dotted address, code or text. Comments retain their original language. K values remain visible if the ladder is unavailable. You do not need GSKLadder.
+
+In MCP, `cnc_read(kind="plc_parameters", bank="K", from=10, to=19, nonzero=true)` returns nonzero bytes in the range. Omit bounds and filters for the whole bank. K results include `active_ladder` and `rows[].bits` with codes, comments and values by bit number. A symbol loading failure returns `ladder_error`.
+
+**PLC writes have only been tested on a simulator.** K0000–K0009, D, T and C are read-only. For K0010–K0079, expand a row and click **Edit** beside a bit. Verify its function, controller address and the entire byte before confirming. Studio checks STOP, alarms and access, then reads the entire byte before and after the write. Concurrent changes from other clients can overwrite each other. If a reply is lost, check the controller and journal before proceeding.
+
+MCP v2 has a separate PLC write permission, off by default. Only at the operator's explicit request, prepare a `change_plan(kind="plc_bit", number=11, bit=0, value="1")`, compare `raw_before` and `raw_expected`, then use `confirm` once. Revoking permission invalidates the plan.
+
+### Servo drive parameters
+
+On the 980MDi and 980MDi-H, open **Setup → Servo drive parameters** and press **F5** or click **Read**. Modbus TCP provides hardware information, load and backlash. A # marks a slot without a confirmed axis assignment. GSKRM uses P1020 names, including configured but inactive axes. MCP v2 exposes this data through `cnc_read(kind="servo")`.
+
+The 980MDi table requests 32 CNC parameters per axis. Click a value to open **CNC parameters** with the correct axis and read it again. Writing requires separate confirmation and controller access.
+
+**GR-L · PA** is a separate reference based on the [January 2024 GSK GR-L manual, section 7.1](https://www.gsk.com.cn/uploadfiles/2024/02/GR-L%E7%B3%BB%E5%88%97%E6%80%BB%E7%BA%BF%E5%BC%8F%E4%BA%A4%E6%B5%81%E4%BC%BA%E6%9C%8D%E9%A9%B1%E5%8A%A8%E5%8D%95%E5%85%83%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C2024%E5%B9%B41%E6%9C%88%E7%AC%AC5%E7%89%880219%E5%AE%9A.pdf). The motor model alone cannot identify the drive. Columns A and B show imported values matched by number, such as PA156 or 156. Check the drive model and revision before comparing.
+
+**Backups and comparison** downloads existing SPR files from `/user/SERVO` without overwriting local files. List them with `cnc_read(kind="servo_backups")`. Studio cannot yet decode binary SPR files. Compare two UTF-8 CSV or TSV tables without quoting, one row per number, such as `0001;122;Motor model`. Studio compares values as text by parameter number.
+
+### Review and write changes
+
+Studio checks the selected model against the GSKRM response on TCP port 6000 for CNC parameter and bit operations. All seven model profiles have passed simulated parameter read and write tests. Actual support depends on firmware. Other operations here target the 980MDi family.
+
+Choose an operation, enter the number and click **Read**. Enter the new value and click **Review**. Check the address and both values. Click **Write** to send the command or press **Esc** to return to editing.
+
+| Function | Address and value |
 | --- | --- |
-| `SetMacroValue`, `SetMacroEmpty` | Общая переменная #100–199 или #500–999. Ноль и пустая ячейка различаются. Системные переменные доступны только для чтения на вкладке макропеременных. |
-| `SetParamValue`, `SetParamBitValue` | Номер параметра, ось или шпиндель 0–5, для общих параметров 0. Целое значение в единицах контроллера. Для бита указывают позицию 0–7 и значение 0 или 1. При проверке сравнивается параметр целиком. |
-| `SetToolOffsetL`, `SetToolOffsetR`, `SetToolAbrL`, `SetToolAbrR` | Номер корректора от 1. Длина H, радиус D и соответствующий износ. Адреса выбраны по таблице чтения 980MDi. Запись H/D проверена только на имитаторе. |
-| `SetWormOffset` | Индекс компенсации шага винта от 0, целое значение без пересчёта единиц. |
+| `SetMacroValue`, `SetMacroEmpty` | Common variables #100–199 or #500–999. Zero and empty are distinct. System variables are read-only. |
+| `SetParamValue`, `SetParamBitValue` | Parameter number, axis or spindle 0–5, or 0 for common parameters. Use integer controller units. For bits, use position 0–7 and value 0 or 1. Studio verifies the entire parameter. |
+| `SetToolOffsetL`, `SetToolOffsetR`, `SetToolAbrL`, `SetToolAbrR` | Offset number starting at 1 for length H, radius D or wear. Addresses follow the 980MDi read table. H/D writes have only been tested on a simulator. |
+| `SetWormOffset` | Zero-based pitch compensation index and an unscaled integer value. |
 
-Для записи Studio повторно проверяет модель, права GSKRM, исходные данные, отсутствие аварий и состояние STOP. На 980MDi проверка EMG выполняется при поддержке запроса прошивкой. Для других моделей без ответа на запрос EMG запись блокируется. Значения макропеременных и коррекций передаются с точностью float32. После одной отправки Studio читает значение обратно. Если ответ потерян, перед следующей попыткой сверьте данные на стойке. Отмена после отправки не откатывает изменение.
+Studio rechecks the model, GSKRM permissions, original value, alarms and STOP. On the 980MDi it checks EMG when firmware supports the query. On other models, a missing EMG response blocks writing. Macro and offset values use float32 precision. Studio sends once and reads back the result. If the reply is lost, verify the value at the controller before retrying. Cancellation after transmission cannot undo a write.
 
-Для записи данных по MCP оператор отдельно включает разрешение на изменение параметров ЧПУ.
+The journal records attempts through these nine functions. It cannot track manual panel edits, changes made by a running program or wholesale file replacement. File transfers appear separately in **Journal**.
 
-1. Найдите параметр через `parameter_lookup(query="0701")` и запросите текущие данные через `cnc_read(kind="parameter", number=701, axis=0)`. В ответе есть восемь битов и исходное значение.
-2. В `change_plan` укажите вид данных, точный адрес и новое значение десятичной строкой. Для бита передайте `bit`. Для очистки переменной укажите `operation="clear"` без `value`. Для коррекций укажите `field` из схемы.
-3. Сверьте предложенное изменение и по поручению оператора вызовите `confirm` в течение 90 секунд. Журнал доступен через `history_list(kind="change", source="mcp")`.
+## MCP server
 
-Журнал фиксирует попытки записи через эти девять функций Studio. Он не отслеживает ручную правку на пульте, изменения в ходе исполнения УП или замену целых файлов. Передачи файлов видны в общем разделе «Журнал».
+Enable the server in Studio and leave the app running. The `/mcp` endpoint offers 36 v2 tools. Clients that need `studio_state`, `navigate` or `confirm_send` can use [the legacy /mcp/v1 endpoint](docs/mcp-v1.ru.md) (Russian guide). Refresh the client tool list after upgrading.
 
-### Проверка без станка
+Each API version has a separate background session. Clients on the same version share documents and jobs. Studio copies the project tree on first use. Tree edits, favorites and language choices stay in that session. Changing the connection, restarting the server or rotating the key resets sessions. MCP calls do not switch operator tabs or open dialogs.
 
-`python -B tests/mcp_smoke.py` запускает тестовый HTTP-сервер, временную библиотеку и программный имитатор ЧПУ на 127.0.0.1. Для тестов записи нужен свободный локальный порт TCP 6000. Для проверки через установленный Python SDK MCP дополнительно задайте `CHECK_MCP_SDK=1`.
+Disk files and the CNC are shared. Local editor tabs follow normal reload rules. Studio queues requests to the same IP address and records the source of CNC changes and transfers.
 
-## Мониторинг → Панель ЧПУ
+### Connect on the same PC
 
-Вкладка доступна только при выборе 980MDi в настройках. Studio запоминает раскладку 980MDi или 980MDi-H между запусками. По умолчанию используется 980MDi-H. При открытии вкладки Studio подключается и автоматически начинает наблюдение с целевым периодом 100 мс. «Приостановить» сохраняет последний снимок. При уходе со страницы опрос прекращается. Панель не запрашивает RemoteMau и не отправляет нажатий.
+1. **Codex** users can click **Codex config** and paste the block into `%USERPROFILE%\.codex\config.toml`. Replace any existing `[mcp_servers.gsk_studio]` section and restart the client.
+2. **Other clients** can use Streamable HTTP at `http://127.0.0.1:8765/mcp` by default. Copy the **Access key** into the bearer token field. For clients that accept headers, set `Authorization` to `Bearer <key>`, replacing the placeholder and brackets.
+3. Ask the client to call `capabilities` and report the model and permissions without connecting to the CNC. Studio displays the tool name and time. For HTTP 401, update the key. If the port is busy, choose another and copy the configuration again.
 
-- Выберите раскладку своей панели. По умолчанию используется 980MDi-H. Идентификатор GSKRM у неё может совпадать с 980MDi. Раскладка меняет трактовку входа START и отображение индикации конвейера. Стойка 980MDc не поддерживается этим экраном.
-- Зелёная точка означает включённую лампу Y. Фиолетовая подсветка с клавиатурой означает активный вход X. Наведение показывает адрес и бит. Данные могут отличаться от стандартной раскладки из-за версии Ladder. Состояние лампы не подтверждает фактического движения или готовности оборудования.
-- «Сигналы PLC» показывает X0–X127 и Y0–Y127 по 16 строк на странице и до 32 последних различий между снимками. Время в журнале соответствует получению данных на ПК. Нажатия между опросами могут быть пропущены. При ошибке проверяйте время последнего снимка.
-- В MCP используйте `navigate` с действием `panel`, затем `panel.read`. `panel.layout` принимает `text=980MDi-H` или `980MDi`. Целевой период опроса составляет 100 мс. Действия `watch`, `stop` и `refresh` управляют только чтением в отдельном сеансе модели.
+The key grants access to reading, editing and settings. Studio stores it in `%LOCALAPPDATA%\GSK Studio\mcp.key`. The copied Codex configuration also contains the key. Use a trusted client and keep that configuration private. To revoke access, click **Rotate key** and update authorized clients.
 
-## Мониторинг → Обзор
+MCP writes are disabled by default. File transfers and program selection, CNC data changes and PLC bit changes have separate permissions. Disabling a permission invalidates pending confirmations. Manual transfers remain available. Stopping the server blocks new requests and requests cancellation of background work. Data already sent remains on the CNC.
 
-На вкладке «Обзор» Studio читает показания 980MDi через GSKRM по TCP 6000. Кнопка «Как включить GSKRM» открывает подсказку для 980MDi-H даже без соединения. Esc закрывает подсказку.
+### MCP v2 tools
 
-- При открытии вкладки Studio подключается и автоматически начинает наблюдение с целевым периодом 100 мс. Во время наблюдения абсолютные координаты, фактическая подача и обороты читаются каждый цикл, остальные показания распределены по десяти циклам. Фактический интервал зависит от стойки и виден в диагностике. Запросы идут последовательно. Счётчики времени, число файлов и записей журнала и права доступа обновляются примерно раз в 4 секунды, характеристики осей и размеры таблиц — раз в 30 секунд. Переход на другую вкладку останавливает опрос.
-- «Обзор» показывает режим, программу и кадр, инструмент, скорости, координаты и счётчики. Наведите мышь на G- или M-код для пояснения. Суммарное время работы и резания отображается в часах и минутах. В «Диагностике» можно выбрать единицы исходных счётчиков GSKRM (по умолчанию мс).
-- «Аварии» показывает счётчики и до 12 активных сообщений. Для чтения всего журнала приостановите наблюдение и нажмите «Прочитать». Журнал выводится по 50 записей на странице.
-- «Диагностика» показывает время чтения снимка, фактический интервал между двумя последними снимками в режиме наблюдения, доступные функции и коды отказов. По номеру можно прочитать значение диагностики или регистр PLC. Для параметров и коррекций откройте «Наладку». Некоторые функции зависят от прошивки.
+Use `tools/list` for schemas and accepted arguments. Supply absolute Windows paths with drive letters for PC files and full paths from `file_list` for CNC files.
 
-Вкладка только читает данные. Значения запрашиваются последовательно, поэтому они могут относиться к разным моментам времени. Состояние станка проверяйте на панели ЧПУ.
+| Task | Tools |
+| --- | --- |
+| Help and capabilities | `capabilities`, `connection_help`, `session_settings` |
+| Projects and files | `projects`, `project_add`, `file_list`, `file_favorite`, `file_read`, `file_compare`, `download` |
+| Programs | `gcode_new`, `gcode_read`, `gcode_search`, `gcode_explain`, `gcode_edit`, `gcode_save_local`, `gcode_close` |
+| Monitoring | `status_read`, `alarms_read`, `panel_read`, `diagnostic_read`, `monitor_start` |
+| Setup | `parameter_lookup`, `cnc_read`, `snapshot_list`, `snapshot_capture`, `snapshot_read`, `snapshot_compare` |
+| Writes and program selection | `upload_plan`, `program_select_plan`, `files_delete_plan`, `change_plan`, `confirm` |
+| Jobs and history | `job_status`, `job_cancel`, `history_list` |
 
-## Редактор G-кода и SolidCAM
+### Work with files through MCP
 
-Дважды щёлкните локальный файл, нажмите «Изменить» в предпросмотре или откройте «Редактор G-кода» в боковой панели. Редактор загружает весь текстовый файл до 16 МБ. Поддерживаются UTF-8 с BOM и без него, Windows-1251 и переводы строк CRLF, LF или CR. Для файлов со смешанными окончаниями строк после редактирования используется один формат.
+1. Search the controller with `file_list(location="cnc", directory="programs", query="O1006")`. For the PC, use `location="pc"` and a `project_id` from `projects(action="list")`.
+2. `file_read` returns a `document_id`, revision and hash. `gcode_edit` accepts a revision and either the full text or an array of line edits. Lines start at 1. Pagination offsets start at 0.
+3. Save locally with `gcode_save_local`. To write an open program back to the CNC, pass its document ID, current revision, `expected_hash` from `source_hash` and `overwrite=true` to `upload_plan`. A changed source stops the write.
+4. To upload from disk, pass `paths` or `folder_id`. MCP overwrite defaults to off. Temporary O8999 selection requires both `reload=true` and `overwrite=true`. For deletion, pass full paths from one directory to `files_delete_plan`. `program_select_plan` takes one program name.
+5. Check the address, destination and plan contents. Call `confirm(token=…)` only when instructed by the operator. System and ladder files also require `allow_data=true`. System files require both file and CNC data permissions. File plans expire after 120 seconds. A new plan replaces the previous one.
+6. If the response includes `job_id`, poll `job_status(job_id=…)` until completion. The session keeps the last 12 results. `job_cancel` requests cancellation. After a lost reply, check the journal and the CNC before retrying.
 
-1. Установите GSK Studio и откройте редактор. Нажмите SolidCAM → «Копировать путь».
-2. В SOLIDWORKS откройте настройки SolidCAM → GCode Generation → GCode Editing. В поле Editor for GCode files (*.tap) укажите путь к EXE. Обычно это %LOCALAPPDATA%\Programs\GSK Studio\gsk-studio.exe. Параметры командной строки добавлять не нужно.
-3. Включите Open generated GCode и Multi-document editor. Сохраните настройки и выполните Generate G-code.
+For alarm history, call `alarms_read(scope="history")`. For continuous monitoring, use `monitor_start(stream="status")` and stop it with `job_cancel`.
 
-Studio проверяет открытые файлы каждые две секунды, в том числе в фоновых вкладках. После внешнего изменения вкладка обновляется, а несохранённые правки остаются в отдельной вкладке «Черновик». Чтобы записать черновик на диск, нажмите Ctrl+S и выберите новое имя. F5 принудительно перечитывает открытые файлы. Возврат в библиотеку оставляет вкладки открытыми. В библиотеке операции выполняются с файлами на диске.
+### Change CNC data through MCP
 
-- Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S и Ctrl+W создают, открывают, сохраняют, сохраняют копию и закрывают документ.
-- Ctrl+F и Ctrl+H открывают поиск и замену с учётом регистра. F3 и Shift+F3 переходят к следующему и предыдущему совпадению.
-- Ctrl+G переходит к строке. Панель структуры показывает первые 500 найденных заголовков программ, инструментов и остановок.
-- Ctrl+Z и Ctrl+Y отменяют и возвращают правку. Ctrl+плюс и Ctrl+минус меняют размер текста.
-- N10 нумерует кадры с шагом 10 или удаляет номера. Редактор не пересчитывает ссылки на номера кадров. Для ряда циклов и переходов нумерация блокируется. Перед передачей проверьте программу и переходы.
-- Ctrl+пробел открывает подтверждение отправки локальной сохранённой программы. Во вкладке CNC для записи на станок используйте Ctrl+S. Открытие файла из SolidCAM само по себе не запускает обмен с ЧПУ.
+The operator must enable **Allow AI to change CNC parameters** separately.
 
-[Справочник кодов ошибок сетевого обмена GSK](GSK-ERRORS.md)
+1. Find a parameter with `parameter_lookup(query="0701")` and read it with `cnc_read(kind="parameter", number=701, axis=0)`. The response includes all eight bits and the raw value.
+2. Pass the data kind, exact address and a decimal string value to `change_plan`. Include `bit` for bit operations. To clear a macro, use `operation="clear"` without `value`. For offsets, specify `field` from the schema.
+3. Review the proposed change. On the operator's instruction, call `confirm` within 90 seconds. Query the audit trail with `history_list(kind="change", source="mcp")`.
 
-## Сборка
+## Build from source
 
-Для сборки нужны Rust stable с целевой платформой MSVC, Visual Studio Build Tools с поддержкой C++ и Windows SDK с компилятором ресурсов rc.exe.
+Install stable Rust with the MSVC target, Visual Studio Build Tools with C++ support and the Windows SDK with `rc.exe`.
 
 ```powershell
 cargo build --release --locked
 .\target\release\gsk-studio.exe
 ```
 
-При первой сборке Cargo загружает зависимости. Исходный код клиента GSK входит в [vendor/gsk](vendor/gsk). Устанавливать GSKComm не требуется.
+Cargo downloads dependencies on the first build. The GSK client source is included in [vendor/gsk](vendor/gsk). GSKComm is not required.
 
-Для сборки MSI запустите `./installer/build.ps1` из PowerShell. Скрипт проверяет контрольную сумму WiX и сохраняет установщик в `target/installer`.
+To build an MSI, run `.\installer\build.ps1` in PowerShell. The script verifies the WiX checksum and writes the installer to `target/installer`.
 
-## Работа с ЧПУ
-
-В настройках выберите модель и укажите IP-адрес и порт ЧПУ. Перед первой передачей проверьте адрес и содержимое программы. Кнопка «Снять копию» в разделе «Наладка → Снимки» читает файлы из `/user/NCDATA` и сохраняет их на ПК.
-
-980MDi использует сетевой профиль 980MDc. В разделе «Наладка → Параметры ЧПУ» доступны [справочники семи моделей](docs/parameter-guides.ru.md) с поиском по номеру, биту, коду или описанию. Подсказки на кнопках битов доступны без соединения с ЧПУ. В MCP используйте `parameter_lookup`, например с запросом `P0701.3`. Для PRMV 1/4 подписи взяты из справочника 980MDc. Для неизвестных двоичных форматов доступно сравнение в HEX.
-
-### Параметры 980MDi
-
-В справочнике 980MDi собраны 152 параметра из раздела 3.1 руководства GSK980MDi 2022 CN (страницы PDF 389–403) и 7 пояснений с экранов стойки V5.61-H. В таблице приведены исходные числа без пересчёта единиц. В руководстве нет карты адресов PRMV 1/6. Знак ≈ отмечает предполагаемые соответствия групп и номеров панели по фотографиям, порядку полей и данным снимков. Сверяйте их на конкретной стойке. Фильтр «Только с описанием» скрывает остальные строки.
-
-Ранее сохранённые подписи читаются из labels-prmv-1-6.json в папке снимков конкретного станка. При открытии отдельного файла без привязки к станку применяются только автоматические подписи. Эта разметка не меняет байты снимков и не участвует в обмене с ЧПУ.
-
-Настройки, журнал, ссылки на программы и снимки находятся в `%LOCALAPPDATA%\GSK Studio`. Сборки на одном компьютере используют общие данные пользователя.
-
-## Файлы → На станке
-
-«Обновить каталог» или F5 запрашивает три списка файлов. Выберите строку каталога, чтобы открыть его содержимое. Поиск работает в выбранном каталоге. При отказе ЧПУ в доступе к отдельному каталогу рядом с ним появится знак «!».
-
-| Раздел | Путь на ЧПУ | Типы файлов |
-| --- | --- | --- |
-| Системные файлы | /user/NCDATA | PAR, CMP, WMP, TLL, MCO, SPR |
-| Программы | /user/NCPROG | CNC |
-| Лестничные схемы | /user/LDFILE | LD2, LDX |
-
-Для скачивания или сравнения выберите файл в списке. Для записи выберите каталог и нажмите «Отправить». Из библиотеки можно отправить один файл в соответствующий его расширению каталог. Групповая отправка и отправка проекта остаются доступны только для программ CNC.
-
-Для системных файлов и Ladder сохраняется исходное имя. Перед записью проверьте адрес, полный путь, совместимость с конкретным станком и наличие резервной копии. Запись требует отдельного подтверждения. Сверка SHA-256 подтверждает совпадение байтов, но не проверяет конфигурацию станка. Доступность файлов и права записи определяет контроллер.
-
-## Отправка программ
-
-- Ctrl + щелчок добавляет или снимает выделение, Shift + щелчок выбирает диапазон. Ctrl + A выбирает весь видимый список. Esc оставляет одну программу.
-- Shift + ↑/↓ меняет диапазон. Ctrl + ↑/↓ добавляет строку. Ctrl + Shift + ↑/↓ меняет диапазон с сохранением прежнего выделения.\n- Ctrl + Пробел или «Отправить на станок» в контекстном меню открывает окно отправки. Отдельное нажатие Enter или пробела подтверждает передачу. По умолчанию замена одноимённых файлов включена.
-- Правый щелчок по папке или проекту → «Отправить папку на станок» включает все связанные CNC из вложенных папок независимо от поиска. Файлы других типов пропускаются.
-
-Для группы нужны имена вида O1234.CNC. Studio готовит временные копии перед подтверждением и проверяет конфликты имён. После передачи каждой программы Studio читает её обратно и сверяет SHA-256. При ошибке очередь останавливается. Успешные записи не откатываются.
-
-Во время передачи Enter или пробел запрашивают отмену. В окне результата или предупреждения эти клавиши закрывают окно. Для удаления или замены проекта нужно нажать соответствующую кнопку мышью.
-
-## Тесты
+## Tests
 
 ```powershell
 cargo test --release --locked
 python -X utf8 test_gui.py
+python -B tests/mcp_smoke.py
 ```
 
-Вторая команда запускает полный набор тестов с тремя локальными UDP-имитаторами на `127.0.0.1`. Нужен Python 3. Физический станок не требуется.
+The GUI suite uses Python 3 and three UDP simulators on `127.0.0.1`. The MCP smoke test starts a temporary library, an HTTP server and a simulated CNC on loopback. Write tests require local TCP port 6000 to be free. Set `CHECK_MCP_SDK=1` to also check the installed Python MCP SDK. No physical machine is required.
 
-Код имитатора адаптирован из gsk-rust. Лицензия приведена в [tests/LICENSE.gsk-rust](tests/LICENSE.gsk-rust).
-
-### Замена выбранной УП
-
-При отказе 0x8018 до начала записи Studio может временно выбрать другую существующую УП через GSKRM. Для переключения используется только O8999.CNC. При отсутствии файла (0x8016) Studio создаёт минимальную программу с номером O8999 и M30. Содержимое проверяется обратным чтением перед каждым переключением. Если номер занят другой УП, Studio оставляет её без изменений и останавливает передачу. При замене самой O8999 и для O0000 (MDI) переключение не используется. В окне отправки функцию можно отключить.
-
-Studio проверяет STOP в любом режиме, права записи, счётчик аварий и выбранную УП. На 980MDi при отсутствии запроса основной УП дополнительно сверяется имя по записи текущего кадра. После смены выбора Studio ждёт подтверждения, один раз повторяет запись, сверяет SHA-256 обратным чтением и только затем возвращает исходную УП. Команд запуска нет. Исходная позиция кадра не восстанавливается. При ошибке или отмене может остаться выбрана временная УП. Проверьте выбор и содержимое файла на стойке. В MCP переключение доступно только при явном выборе reload=true в transfer_plan для замены УП. Для системных файлов и Ladder оно отключено.
-
-### Редактирование УП со станка
-
-В «Файлы → На станке → Программы» один щелчок выделяет строку, двойной открывает вкладку CNC. Ctrl и Shift меняют выделение. Правая кнопка открывает меню для УП под курсором. Удаление запрашивает подтверждение для всего выделения. Команда «Выбрать УП» меняет выбор через GSKRM при STOP без запуска цикла.
-
-Ctrl+S записывает изменения на исходную стойку с проверкой SHA-256. Перед записью Studio сверяет версию программы с открытой копией. При конфликте изменения остаются в редакторе. «Сохранить как…» переводит вкладку в локальный файл. При записи занятой УП применяется тот же механизм переключения через O8999, что и при обычной отправке.
+The simulator is adapted from gsk-rust. See [tests/LICENSE.gsk-rust](tests/LICENSE.gsk-rust).
