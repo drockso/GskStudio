@@ -298,7 +298,7 @@ fn axis_name_param(model: Model) -> u16 {
 
 // GSK980MDi 2022 parameter tables. Panel numbers only, never PRMV offsets.
 // An unknown number must not inherit the previous parameter's write mode.
-fn mdi_spec(n: u16) -> Option<(Kind, Scope)> {
+pub(crate) fn mdi_spec(n: u16) -> Option<(Kind, Scope)> {
     use Kind::{SetParamBitValue as Bits, SetParamValue as Number};
     use Scope::*;
     Some(match n {
@@ -659,6 +659,7 @@ impl Studio {
             }
             Written(result) if p.working => {
                 if p.kind.variable() {self.macros.invalidate();}
+                if p.kind.parameter() {self.workspace.servo.live=None;}
                 if p.kind.column().is_some() {self.workspace.tool=None;}
                 self.busy = None;
                 self.cancelling = false;

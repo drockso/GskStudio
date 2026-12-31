@@ -129,7 +129,19 @@ fn modbus(
     }
     Ok(drives)
 }
-pub const NUMBERS: [u16; 10] = [15, 16, 22, 23, 24, 31, 32, 34, 42, 43];
+pub fn axis_numbers() -> impl Iterator<Item = u16> {
+    nc::mdi_notes().filter_map(|note| {
+        let n = note.number.parse().ok()?;
+        matches!(changes::mdi_spec(n), Some((_, changes::Scope::Axis))).then_some(n)
+    })
+}
+pub fn guide() -> impl Iterator<Item = (u16, &'static str)> {
+    let lang = crate::i18n::Language::active() as usize;
+    include_str!("gr-l.tsv").lines().map(move |line| {
+        let mut f = line.split('\t');
+        (f.next().unwrap().parse().unwrap(), f.nth(lang).unwrap())
+    })
+}
 fn axis_settings(ip: Ipv4Addr, stop: &impl Fn() -> bool) -> Result<Vec<Axis>, String> {
     let mut reader = gskrm::Reader::connect(ip).map_err(|e| e.to_string())?;
     let mut get = |target| {
@@ -144,7 +156,11 @@ fn axis_settings(ip: Ipv4Addr, stop: &impl Fn() -> bool) -> Result<Vec<Axis>, St
         let Some(name) = name else { continue };
         let index = slot as u8;
         let mut parameters = BTreeMap::new();
-        for number in NUMBERS {
+        for number in axis_numbers() {
+            if number == 1020 {
+                parameters.insert(number, name as i32);
+                continue;
+            }
             match get(Target {
                 kind: Kind::SetParamValue,
                 axis: Some(index),
@@ -294,6 +310,9 @@ fn parse(name: String, text: &str) -> Result<Table, String> {
         }
         let error = || format!("{} · {}", tr("Неизвестный формат"), i + 1);
         let n = id
+            .strip_prefix("PA")
+            .or_else(|| id.strip_prefix("pa"))
+            .unwrap_or(id)
             .parse::<u16>()
             .ok()
             .filter(|v| *v <= 9999)
@@ -326,6 +345,7 @@ fn parse(name: String, text: &str) -> Result<Table, String> {
 #[derive(Default)]
 pub struct Panel {
     pub files: bool,
+    pub guide: bool,
     pub collapsed: bool,
     pub live: Option<Snapshot>,
     pub backups: Option<Vec<Backup>>,
@@ -337,6 +357,8 @@ pub struct Panel {
 #[derive(Debug, Clone)]
 pub enum Event {
     Files(bool),
+    Guide,
+    Edit(u16, u8),
     Collapse,
     Search(String),
     Diff,
@@ -373,7 +395,43 @@ impl Studio {
             {
                 return Task::none();
             }
+            Event::Edit(n, slot) => {
+                let Some(live) = p.live.as_ref() else {
+                    return Task::none();
+                };
+                if self.editor.active
+                    || !axis_numbers().any(|id| id == n)
+                    || !live
+                        .axes
+                        .iter()
+                        .any(|a| a.index == slot && a.parameters.contains_key(&n))
+                {
+                    return Task::none();
+                }
+                let mut names = [None; 6];
+                for a in &live.axes {
+                    names[a.index as usize] = Some(a.name);
+                }
+                let open = self.navigate(Page::Changes);
+                let kind = self.change_event(changes::Event::Kind(Kind::SetParamValue));
+                let number = self.change_event(changes::Event::Index(format!("{n:04}")));
+                self.changes.axis_names = names;
+                let axis = self.change_event(changes::Event::Axis(slot));
+                if self.changes.axis != slot {
+                    return open;
+                }
+                let read = self.change_event(changes::Event::Read);
+                return Task::batch([open, kind, number, axis, read]);
+            }
+            Event::Guide => {
+                p.guide = true;
+                p.files = false;
+                p.query.clear();
+                p.error = None;
+                return scroll("servo", 0.);
+            }
             Event::Files(v) => {
+                p.guide = false;
                 p.files = v;
                 p.query.clear();
                 p.error = None;
@@ -402,6 +460,7 @@ impl Studio {
                     }
                 }
             }
+            Event::Read if p.guide => return Task::none(),
             Event::Read | Event::Download(_) => {
                 let files = p.files;
                 let cfg = match config(&self.lib.net) {
@@ -469,6 +528,41 @@ mod tests {
         );
         assert_eq!(real(&[0xd7, 0x0a, 0x3b, 0xa3], 0), Some(0.005));
         assert_eq!(real(&[], 0), None);
+    }
+    #[test]
+    #[ignore = "Requires explicit GSK_SERVO_READ_IP and a connected 980MDi"]
+    fn read_servo_hardware() {
+        let ip = std::env::var("GSK_SERVO_READ_IP").unwrap().parse().unwrap();
+        let snapshot = read(ip, Model::Mdi, || false).unwrap();
+        assert!(!snapshot.axes.is_empty(), "{:?}", snapshot.warnings);
+        for axis in snapshot.axes {
+            let missing: Vec<_> = axis_numbers()
+                .filter(|n| !axis.parameters.contains_key(n))
+                .collect();
+            println!(
+                "{}: {} read, missing {missing:?}",
+                axis.name,
+                axis.parameters.len()
+            );
+        }
+    }
+    #[test]
+    fn complete_guide() {
+        let ids = guide().map(|(n, _)| n).collect::<Vec<_>>();
+        assert_eq!(ids.len(), 113);
+        assert!(ids.windows(2).all(|p| p[0] < p[1]));
+        assert!(
+            include_str!("gr-l.tsv").lines().all(|l| l
+                .split('\t')
+                .filter(|v| !v.is_empty())
+                .count()
+                == 7)
+        );
+        let axes = axis_numbers().collect::<Vec<_>>();
+        assert_eq!(axes.len(), 32);
+        assert!(axes.contains(&187) && axes.contains(&8010) && !axes.contains(&701));
+        assert!(parse("test".into(), "PA156;2\n156;1").is_err());
+        assert_eq!(parse("test".into(), "PA156;2").unwrap().data[&156].0, "2");
     }
     #[test]
     fn parameter_tables() {

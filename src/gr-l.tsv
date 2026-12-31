@@ -1,0 +1,113 @@
+0	Пароль параметров	Parameter password	Parameterpasswort	Clave de parámetros	Mot de passe des paramètres	参数口令
+1	Код модели двигателя	Motor model ID	Motorcode	Código de motor	Code moteur	电机编号
+2	Тип двигателя	Motor type	Motortyp	Tipo de motor	Type de moteur	电机类别
+3	Индикация при включении	Startup display	Startanzeige	Pantalla inicial	Affichage initial	开机显示
+4	Режим привода	Drive mode	Antriebsmodus	Modo de accionamiento	Mode du variateur	驱动模式
+12	PDFF · скорость	Speed PDFF	Drehzahl PDFF	Velocidad PDFF	Vitesse PDFF	速度 PDFF
+14	Жёсткость	Stiffness	Steifigkeit	Rigidez	Rigidité	刚性
+15	Скорость · Kp 1	Speed · Kp 1	Drehzahl · Kp 1	Velocidad · Kp 1	Vitesse · Kp 1	速度比例 1
+16	Скорость · Ti 1	Speed · Ti 1	Drehzahl · Ti 1	Velocidad · Ti 1	Vitesse · Ti 1	速度积分时间 1
+17	Фильтр задания тока	Current reference filter	Stromsollwertfilter	Filtro de consigna de corriente	Filtre de consigne de courant	电流给定滤波
+18	Фильтр обратной связи по скорости	Speed feedback filter	Drehzahlrückführfilter	Filtro de retorno de velocidad	Filtre de retour de vitesse	测速滤波
+19	Положение · Kp 1	Position · Kp 1	Position · Kp 1	Posición · Kp 1	Position · Kp 1	位置比例 1
+21	Положение · Kp 2	Position · Kp 2	Position · Kp 2	Posición · Kp 2	Position · Kp 2	位置比例 2
+23	Положение · Kp 3	Position · Kp 3	Position · Kp 3	Posición · Kp 3	Position · Kp 3	位置比例 3
+25	Упреждение по положению	Position feedforward	Positionsvorsteuerung	Anticipación de posición	Anticipation de position	位置前馈
+26	Фильтр упреждения	Feedforward filter	Vorsteuerfilter	Filtro de anticipación	Filtre d’anticipation	前馈滤波
+28	Инверсия задания положения	Invert position reference	Positionssollwert umkehren	Invertir consigna de posición	Inversion de consigne de position	位置给定反向
+29	Множитель импульсов 1	Pulse multiplier 1	Impulsfaktor 1	Multiplicador de pulsos 1	Multiplicateur d’impulsions 1	脉冲乘数 1
+30	Делитель импульсов 1	Pulse divider 1	Impulsteiler 1	Divisor de pulsos 1	Diviseur d’impulsions 1	脉冲除数 1
+31	Окно позиционирования	In-position window	Positionsfenster	Ventana de posición	Fenêtre de position	到位窗口
+32	Допуск ошибки положения	Position error limit	Schleppfehlergrenze	Límite de error de posición	Limite d’erreur de position	位置误差上限
+33	Множитель импульсов 2	Pulse multiplier 2	Impulsfaktor 2	Multiplicador de pulsos 2	Multiplicateur d’impulsions 2	脉冲乘数 2
+34	Делитель импульсов 2	Pulse divider 2	Impulsteiler 2	Divisor de pulsos 2	Diviseur d’impulsions 2	脉冲除数 2
+38	Фильтр обратной связи по положению	Position feedback filter	Positionsrückführfilter	Filtro de retorno de posición	Filtre de retour de position	测位滤波
+42	Порог низкой скорости	Low-speed threshold	Schwelle für niedrige Drehzahl	Umbral de baja velocidad	Seuil de basse vitesse	低速阈值
+43	Компенсация на малой скорости	Low-speed compensation	Kompensation bei niedriger Drehzahl	Compensación a baja velocidad	Compensation à basse vitesse	低速补偿
+44	Усиление обратной связи по ускорению	Acceleration feedback gain	Beschleunigungsrückführung	Ganancia de retorno de aceleración	Gain de retour d’accélération	加速度反馈
+45	Скорость · Kp 2	Speed · Kp 2	Drehzahl · Kp 2	Velocidad · Kp 2	Vitesse · Kp 2	速度比例 2
+46	Скорость · Ti 2	Speed · Ti 2	Drehzahl · Ti 2	Velocidad · Ti 2	Vitesse · Ti 2	速度积分时间 2
+48	Скорость · Kp 3	Speed · Kp 3	Drehzahl · Kp 3	Velocidad · Kp 3	Vitesse · Kp 3	速度比例 3
+49	Скорость · Ti 3	Speed · Ti 3	Drehzahl · Ti 3	Velocidad · Ti 3	Vitesse · Ti 3	速度积分时间 3
+50	Обороты отхода при потере питания	Retraction turns on power loss	Rückzug bei Stromausfall in Umdrehungen	Vueltas de retirada sin corriente	Tours de retrait à la coupure	掉电回退圈数
+51	Инверсия задания скорости	Invert speed reference	Drehzahlsollwert umkehren	Invertir consigna de velocidad	Inversion de consigne de vitesse	速度给定反向
+54	Предел задания скорости	Speed reference limit	Drehzahlsollwertgrenze	Límite de consigna de velocidad	Plafond de consigne de vitesse	给定速度上限
+57	Время разгона	Ramp-up time	Hochlaufzeit	Tiempo de aceleración	Temps d’accélération	加速时间
+58	Время торможения	Ramp-down time	Bremszeit	Tiempo de deceleración	Temps de décélération	减速时间
+61	Окно достижения скорости	At-speed window	Drehzahlfenster	Ventana de velocidad	Fenêtre de vitesse	速度到达窗口
+62	Порог нулевой скорости	Standstill threshold	Stillstandsschwelle	Umbral de parada	Seuil d’arrêt	零速阈值
+63	Передача · Z 1	Gear · Z 1	Getriebe · Z 1	Engranaje · Z 1	Engrenage · Z 1	齿数比 Z 1
+64	Передача · Z 2	Gear · Z 2	Getriebe · Z 2	Engranaje · Z 2	Engrenage · Z 2	齿数比 Z 2
+68	Ориентация · младшая часть 5	Orientation · low 5	Orientierung · niederwertig 5	Orientación · parte baja 5	Orientation · partie basse 5	定向低位 5
+69	Ориентация · старшая часть 5	Orientation · high 5	Orientierung · höherwertig 5	Orientación · parte alta 5	Orientation · partie haute 5	定向高位 5
+70	Ориентация · младшая часть 6	Orientation · low 6	Orientierung · niederwertig 6	Orientación · parte baja 6	Orientation · partie basse 6	定向低位 6
+71	Ориентация · старшая часть 6	Orientation · high 6	Orientierung · höherwertig 6	Orientación · parte alta 6	Orientation · partie haute 6	定向高位 6
+72	Ориентация · младшая часть 7	Orientation · low 7	Orientierung · niederwertig 7	Orientación · parte baja 7	Orientation · partie basse 7	定向低位 7
+73	Ориентация · старшая часть 7	Orientation · high 7	Orientierung · höherwertig 7	Orientación · parte alta 7	Orientation · partie haute 7	定向高位 7
+74	Ориентация · младшая часть 8	Orientation · low 8	Orientierung · niederwertig 8	Orientación · parte baja 8	Orientation · partie basse 8	定向低位 8
+75	Ориентация · старшая часть 8	Orientation · high 8	Orientierung · höherwertig 8	Orientación · parte alta 8	Orientation · partie haute 8	定向高位 8
+76	Частота резонанса	Resonance frequency	Resonanzfrequenz	Frecuencia de resonancia	Fréquence de résonance	谐振频率
+77	Режим режекторного фильтра	Notch filter mode	Kerbfiltermodus	Modo de filtro de rechazo	Mode du filtre coupe-bande	陷波模式
+78	Режектор · частота 1	Notch frequency 1	Kerbfrequenz 1	Frecuencia de rechazo 1	Fréquence de réjection 1	陷波频率 1
+79	Режектор · ширина 1	Notch width 1	Kerbbreite 1	Ancho de rechazo 1	Largeur de réjection 1	陷波宽度 1
+80	Режектор · глубина 1	Notch depth 1	Kerbtiefe 1	Profundidad de rechazo 1	Profondeur de réjection 1	陷波深度 1
+81	Режектор · частота 2	Notch frequency 2	Kerbfrequenz 2	Frecuencia de rechazo 2	Fréquence de réjection 2	陷波频率 2
+82	Режектор · ширина 2	Notch width 2	Kerbbreite 2	Ancho de rechazo 2	Largeur de réjection 2	陷波宽度 2
+83	Режектор · глубина 2	Notch depth 2	Kerbtiefe 2	Profundidad de rechazo 2	Profondeur de réjection 2	陷波深度 2
+84	Настройка · предел хода	Tuning travel limit	Abgleich · Weggrenze	Ajuste · recorrido máximo	Réglage · course maximale	调谐行程
+85	Настройка · предел скорости	Tuning speed limit	Abgleich · Drehzahlgrenze	Ajuste · velocidad máxima	Réglage · vitesse maximale	调谐限速
+86	Настройка · ускорение	Tuning acceleration	Abgleich · Beschleunigung	Ajuste · aceleración	Réglage · accélération	调谐加速度
+87	Окно достижения момента	Torque window	Drehmomentfenster	Ventana de par	Fenêtre de couple	转矩窗口
+88	Переход от скорости к положению	Speed to position transition	Drehzahl zu Position	Cambio de velocidad a posición	Passage vitesse-position	速度转位置
+90	Опорная точка перехода · младшая часть	Switch reference · low	Umschaltpunkt · niederwertig	Referencia de cambio · baja	Point de commutation · bas	切换基准低位
+91	Опорная точка перехода · старшая часть	Switch reference · high	Umschaltpunkt · höherwertig	Referencia de cambio · alta	Point de commutation · haut	切换基准高位
+92	Ограничение скорости в режиме момента	Torque mode speed limit	Drehzahlgrenze im Momentbetrieb	Velocidad máxima en modo par	Vitesse limite en mode couple	转矩模式限速
+93	Шаг линейки	Scale pitch	Maßstabteilung	Paso de regla	Pas de règle	光栅步距
+94	Интерполяция линейки или сдвиг энкодера 2	Scale multiplier or encoder 2 shift	Maßstabfaktor oder Geberversatz 2	Factor de regla o desplazamiento del encoder 2	Facteur de règle ou décalage codeur 2	光栅倍率或编码器2移位
+95	Шаг винта или полюсов	Screw or pole pitch	Spindelsteigung oder Polteilung	Paso de husillo o polar	Pas de vis ou polaire	螺距或极距
+96	Тип второго энкодера	Encoder 2 type	Gebertyp 2	Tipo de encoder 2	Type de codeur 2	编码器2类型
+97	Источник обратной связи по положению	Position feedback source	Lagegeberquelle	Origen de retorno de posición	Source de retour de position	位置反馈源
+98	Число линий второго энкодера	Encoder 2 line count	Strichzahl Geber 2	Líneas del encoder 2	Traits du codeur 2	编码器2线数
+99	Скорость ориентации	Orientation speed	Orientierdrehzahl	Velocidad de orientación	Vitesse d’orientation	定向转速
+100	Направление ориентации	Orientation direction	Orientierrichtung	Sentido de orientación	Sens d’orientation	定向旋向
+101	Инверсия второго датчика положения	Invert feedback 2	Geber 2 invertieren	Invertir retorno 2	Inversion du retour 2	位置反馈2反向
+102	Окно ориентации	Orientation window	Orientierfenster	Ventana de orientación	Fenêtre d’orientation	定向窗口
+103	Ориентация · младшая часть 1	Orientation · low 1	Orientierung · niederwertig 1	Orientación · parte baja 1	Orientation · partie basse 1	定向低位 1
+104	Ориентация · старшая часть 1	Orientation · high 1	Orientierung · höherwertig 1	Orientación · parte alta 1	Orientation · partie haute 1	定向高位 1
+105	Ориентация · младшая часть 2	Orientation · low 2	Orientierung · niederwertig 2	Orientación · parte baja 2	Orientation · partie basse 2	定向低位 2
+106	Ориентация · старшая часть 2	Orientation · high 2	Orientierung · höherwertig 2	Orientación · parte alta 2	Orientation · partie haute 2	定向高位 2
+107	Ориентация · младшая часть 3	Orientation · low 3	Orientierung · niederwertig 3	Orientación · parte baja 3	Orientation · partie basse 3	定向低位 3
+108	Ориентация · старшая часть 3	Orientation · high 3	Orientierung · höherwertig 3	Orientación · parte alta 3	Orientation · partie haute 3	定向高位 3
+109	Ориентация · младшая часть 4	Orientation · low 4	Orientierung · niederwertig 4	Orientación · parte baja 4	Orientation · partie basse 4	定向低位 4
+110	Ориентация · старшая часть 4	Orientation · high 4	Orientierung · höherwertig 4	Orientación · parte alta 4	Orientation · partie haute 4	定向高位 4
+111	Версия ПО DSP	DSP firmware	DSP-Firmware	Firmware DSP	Micrologiciel DSP	DSP 版本
+117	Пауза при смене скорости двухскоростного двигателя	Two-speed motor switching pause	Schaltpause bei zwei Drehzahlen	Pausa de cambio de velocidad del motor	Pause du moteur à deux vitesses	双速切换暂停
+118	Принудительное внутреннее разрешение	Forced internal enable	Interne Zwangsfreigabe	Habilitación interna forzada	Activation interne forcée	内部强制使能
+119	Остановка при снятии разрешения	Stop on disable	Stopp bei Freigabeentzug	Parada al deshabilitar	Arrêt à la désactivation	撤销使能停车
+121	Номинальный интервал меток линейки	Scale reference spacing	Referenzmarkenabstand	Separación de marcas de regla	Espacement des repères de règle	参考标记间距
+124	Скорость JOG	Jog speed	Tippdrehzahl	Velocidad JOG	Vitesse JOG	点动速度
+125	Предел момента вручную и в JOG	Manual and jog torque limit	Drehmomentgrenze Hand und Tipp	Límite de par manual y JOG	Limite de couple manuel et JOG	手动和点动限矩
+126	Период сигнала линейки	Scale signal period	Signalperiode des Maßstabs	Periodo de señal de regla	Période du signal de règle	光栅信号周期
+132	Компенсация трения покоя · усиление	Stiction compensation gain	Haftreibungsausgleich · Verstärkung	Ganancia de compensación de fricción estática	Gain de compensation du frottement statique	静摩擦补偿增益
+133	Компенсация трения покоя · время	Stiction compensation time	Haftreibungsausgleich · Zeit	Tiempo de compensación de fricción estática	Durée de compensation du frottement statique	静摩擦补偿时间
+135	Компенсация ускорения при реверсе · усиление	Reversal acceleration compensation gain	Umkehrbeschleunigung · Verstärkung	Ganancia de compensación de aceleración al invertir	Gain de compensation à l’inversion	反向加速增益
+136	Компенсация ускорения при реверсе · время	Reversal acceleration compensation time	Umkehrbeschleunigung · Zeit	Tiempo de compensación de aceleración al invertir	Durée de compensation à l’inversion	反向加速时间
+137	Отключение контроля ошибки положения	Position error monitoring disable	Positionsfehlerüberwachung aus	Desactivar control de error de posición	Désactivation du contrôle d’écart	关闭位置超差检测
+139	Отключение аварии потери фазы	Phase loss alarm disable	Phasenausfallalarm aus	Desactivar alarma de pérdida de fase	Désactivation alarme perte de phase	关闭缺相报警
+141	Порог Er-70	Er-70 threshold	Er-70 Schwelle	Umbral Er-70	Seuil Er-70	Er-70 阈值
+142	Тайм-аут ориентации шпинделя	Spindle orientation timeout	Zeitlimit Spindelorientierung	Tiempo límite de orientación del husillo	Délai d’orientation de broche	主轴定向超时
+143	Время действия тормоза	Brake duration	Bremsdauer	Tiempo de freno	Durée du freinage	制动时长
+144	Единица времени разгона и торможения	Ramp time unit	Rampenzeiteinheit	Unidad de tiempo de rampa	Unité de temps de rampe	加减速时间单位
+145	Длительность перегрузки модуля по току	Module overcurrent time	Modulüberstromzeit	Duración de sobrecorriente del módulo	Durée de surintensité du module	模块过流时长
+146	Тайм-аут насыщения регулятора скорости	Speed loop saturation timeout	Zeitlimit Drehzahlreglersättigung	Límite de saturación del regulador de velocidad	Délai de saturation du régulateur de vitesse	速度环饱和超时
+147	Предел времени замедления до включения тормоза	Maximum slowdown time before braking	Maximale Verzögerungszeit vor Bremse	Tiempo máximo de deceleración antes del freno	Durée maximale de décélération avant frein	抱闸前减速时限
+148	Задержка фиксации привода	Servo lock delay	Halteverzögerung	Retardo de bloqueo	Délai de verrouillage	锁定延迟
+149	Скорость срабатывания тормоза	Brake engagement speed	Drehzahl bei Bremseneingriff	Velocidad de aplicación del freno	Vitesse de serrage du frein	抱闸动作速度
+150	Задержка блокировки зажима шпинделя	Spindle clamp interlock delay	Verzögerung der Spindelklemmverriegelung	Retardo del enclavamiento del husillo	Délai de verrouillage du serrage de broche	主轴夹紧联锁延时
+152	Поиск датчика ориентации	Orientation sensor search	Orientiersensorsuche	Búsqueda del sensor de orientación	Recherche du capteur d’orientation	定向传感器搜索
+153	Допуск повторного сигнала датчика	Sensor repeat tolerance	Sensortoleranz bei Wiederholung	Tolerancia de repetición del sensor	Tolérance de répétition du capteur	传感器重复偏差
+154	Передаточное отношение ступени 1	Gear ratio 1	Übersetzung Stufe 1	Relación de marcha 1	Rapport de vitesse 1	档位传动比 1
+155	Передаточное отношение ступени 2	Gear ratio 2	Übersetzung Stufe 2	Relación de marcha 2	Rapport de vitesse 2	档位传动比 2
+156	Номер оси GSK-Link	GSK-Link axis ID	GSK-Link Achsnummer	Eje GSK-Link	Axe GSK-Link	GSK-Link 轴号
+158	Контроль CRC	CRC check	CRC-Prüfung	Control CRC	Contrôle CRC	CRC 校验
+159	Скорость ориентации на второй ступени	Gear 2 orientation speed	Orientierdrehzahl Stufe 2	Velocidad de orientación en segunda	Vitesse d’orientation en seconde	二档定向转速

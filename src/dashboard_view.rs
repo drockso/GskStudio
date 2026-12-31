@@ -1013,6 +1013,7 @@ fn dashboard_preview() {
         ("plcwrite",1060,660),
         ("plct",1060,660),
         ("servo",1060,660),
+        ("servoguide",1060,660),
         ("servobackup",1060,660),
         ("journal",1060,660),
         ("macros",1060,660),
@@ -1135,13 +1136,14 @@ fn dashboard_preview() {
                 });
                 if name=="plcwrite" {let _=app.plc_event(crate::plc::Event::Edit(10,3));}
             }
-            "servo" | "servobackup"=>{
-                use crate::servo::{Axis,Drive,Snapshot,NUMBERS};
+            "servo" | "servoguide" | "servobackup"=>{
+                use crate::servo::{Axis,Drive,Snapshot};
                 app.page=Page::Servo;
+                app.workspace.servo.guide=name=="servoguide";
                 app.workspace.servo.files=name=="servobackup";
                 app.workspace.servo.live=Some(Snapshot{at:"12:20:00".into(),warnings:vec![],
                     drives:"XYZ".chars().map(|axis|Drive{slot:String::new(),axis:Some(axis),drive:None,motor:Some("130SJT-M060D(A9II)".into()),load:Some(0.00348),backlash:Some(0.005)}).collect(),
-                    axes:"XYZACB".chars().enumerate().map(|(i,name)|Axis{index:i as u8,name,parameters:NUMBERS.into_iter().zip([2097152,625,10000,100,400,10000,200,5,100,15000]).collect()}).collect()
+                    axes:"XYZACB".chars().enumerate().map(|(i,name)|Axis{index:i as u8,name,parameters:[15,16,22,23,24,31,32,34,42,43].into_iter().zip([2097152,625,10000,100,400,10000,200,5,100,15000]).collect()}).collect()
                 });
             }
             "journal"=>app.page=Page::History,

@@ -13,20 +13,37 @@ impl Studio {
         let p = &self.workspace.servo;
         let mut body = column![
             row![
-                chip(tr("На станке"), !p.files, go(Event::Files(false))),
+                chip(
+                    tr("На станке"),
+                    !p.files && !p.guide,
+                    go(Event::Files(false))
+                ),
+                chip("GR-L · PA", p.guide, go(Event::Guide)),
                 chip(tr("Копии и сравнение"), p.files, go(Event::Files(true))),
                 space::horizontal(),
-                badge(tr("Только чтение"), GREEN, SOFT),
-                action(
-                    if p.files {
-                        tr("Обновить каталог")
-                    } else {
-                        tr("Прочитать")
-                    },
-                    "refresh",
-                    true,
-                    go(Event::Read)
-                )
+                if p.guide {
+                    El::from(
+                        field(
+                            tr("Номер, код или описание"),
+                            &p.query,
+                            |s| go(Event::Search(s)),
+                        )
+                        .width(200)
+                        .size(13)
+                        .padding(7),
+                    )
+                } else {
+                    El::from(action(
+                        if p.files {
+                            tr("Обновить каталог")
+                        } else {
+                            tr("Прочитать")
+                        },
+                        "refresh",
+                        true,
+                        go(Event::Read),
+                    ))
+                }
             ]
             .spacing(8)
             .align_y(Center),
@@ -39,7 +56,55 @@ impl Studio {
         let mut content = Column::new()
             .spacing(10)
             .padding(iced::Padding::default().right(10));
-        if p.files {
+        if p.guide {
+            let query = p.query.trim().to_lowercase();
+            let entries = crate::servo::guide()
+                .filter(|(id, label)| {
+                    format!("PA{id} PA{id:03} {label}")
+                        .to_lowercase()
+                        .contains(&query)
+                })
+                .collect::<Vec<_>>();
+            content=content.push(row![bold("GR-L · 2024",15.,INK),badge(entries.len().to_string(),VIOLET,TINT),space::horizontal(),badge(tr("Только чтение"),GREEN,SOFT)].align_y(Center).spacing(8))
+            .push(txt(tr("Справочник GR-L. Модель привода не подтверждена. Значения A и B берутся только из импортированных таблиц."),13.,AMBER));
+            let mut head =
+                row![bold(tr("Номер"), 12., SUB).width(70), space::horizontal()].spacing(8);
+            for (i, t) in p.tables.iter().enumerate() {
+                if let Some(t) = t {
+                    head = head.push(
+                        bold(
+                            format!("{} · {}", if i == 0 { "A" } else { "B" }, t.name),
+                            12.,
+                            SUB,
+                        )
+                        .width(130),
+                    );
+                }
+            }
+            content = content.push(head.padding([0, 8]));
+            if entries.is_empty() {
+                content = content.push(txt(tr("Нет совпадений"), 13., SUB));
+            }
+            for (i, (n, label)) in entries.into_iter().enumerate() {
+                let mut row = row![
+                    bold(format!("PA{n}"), 13., VIOLET).width(70),
+                    txt(label, 13., INK).width(Fill)
+                ]
+                .spacing(8);
+                for t in p.tables.iter().flatten() {
+                    row = row.push(
+                        txt(t.data.get(&n).map_or("—", |v| v.0.as_str()), 13., INK)
+                            .font(rows::MONO)
+                            .width(130),
+                    );
+                }
+                content = content.push(
+                    container(row)
+                        .padding(8)
+                        .style(fill(if i % 2 == 0 { SOFT } else { WHITE }, 7.)),
+                );
+            }
+        } else if p.files {
             content=content.push(row![icon("folder",17.,VIOLET),bold("/user/SERVO",15.,INK),badge("SPR",VIOLET,TINT)].spacing(8).align_y(Center))
           .push(txt(tr("Сохраните копию для нужной оси на стойке в /user/SERVO и обновите каталог. Файлы SPR можно скачать без расшифровки."),13.,SUB));
             if let Some(files) = &p.backups {
@@ -167,6 +232,7 @@ impl Studio {
                     .spacing(8)
                     .align_y(Center),
                 );
+                content=content.push(txt(tr("Нажмите значение, чтобы перечитать параметр ЧПУ и открыть его для изменения."),13.,SUB));
                 let mut head =
                     row![bold(tr("Номер"), 12., SUB).width(58), space::horizontal()].spacing(7);
                 for axis in &s.axes {
@@ -183,10 +249,12 @@ impl Studio {
                     let Ok(n) = note.number.parse::<u16>() else {
                         continue;
                     };
-                    if !crate::servo::NUMBERS.contains(&n)
-                        || !format!("P{} {} {}", note.number, note.code, note.text)
-                            .to_lowercase()
-                            .contains(&q)
+                    if !matches!(
+                        crate::changes::mdi_spec(n),
+                        Some((_, crate::changes::Scope::Axis))
+                    ) || !format!("P{} {} {}", note.number, note.code, note.text)
+                        .to_lowercase()
+                        .contains(&q)
                     {
                         continue;
                     }
@@ -197,16 +265,28 @@ impl Studio {
                     .spacing(7)
                     .align_y(Center);
                     for axis in &s.axes {
-                        row = row.push(
-                            txt(
-                                axis.parameters.get(&n).map_or("—".into(), i32::to_string),
-                                13.,
-                                INK,
-                            )
-                            .font(rows::MONO)
-                            .width(72)
-                            .align_x(Center),
-                        )
+                        if let Some(value) = axis.parameters.get(&n) {
+                            row = row.push(
+                                button(
+                                    txt(value.to_string(), 13., VIOLET)
+                                        .font(rows::MONO)
+                                        .width(Fill)
+                                        .align_x(Center),
+                                )
+                                .padding([5, 0])
+                                .width(72)
+                                .style(btn(
+                                    Color::TRANSPARENT,
+                                    TINT,
+                                    Color::TRANSPARENT,
+                                    VIOLET,
+                                    6.,
+                                ))
+                                .on_press(go(Event::Edit(n, axis.index))),
+                            );
+                        } else {
+                            row = row.push(txt("—", 13., SUB).width(72).align_x(Center));
+                        }
                     }
                     content = content.push(
                         container(row)
