@@ -231,6 +231,11 @@ pub fn commit(
 
 pub fn describe(err: &str) -> String {
     match err {
+        // GSKRM SDK: NCRM_ERR_CNCMODE. STOP alone does not grant writes.
+        "GSK RM 0x0007 (0x31)" => format!(
+            "{}\n{err}",
+            tr("ЧПУ отклонило запись параметра в текущем режиме или состоянии. Проверьте режим и разрешение записи параметров на стойке.")
+        ),
         "GSKRM · stale" | "GSKRM · expired" => {
             tr("Данные устарели. Прочитайте значение заново.").into()
         }
@@ -680,6 +685,11 @@ impl Studio {
                     }
                 }));
                 p.refresh(true);
+                if let Some(Err(message)) = &p.result
+                    && self.modal == Dialog::None
+                {
+                    self.modal = Dialog::Result(false, label(p.kind).into(), message.clone());
+                }
                 return Task::none();
             }
             _ if self.page != crate::Page::Changes
@@ -1150,6 +1160,18 @@ mod tests {
         assert_eq!(spec(Model::Tc, 930), None);
         app.changes.reset_connection();
         assert!(app.changes.index.is_empty() && app.changes.read_target().is_err());
+    }
+    #[test]
+    fn parameter_mode_rejection_is_visible() {
+        let mut app = Studio::default();
+        app.page = crate::Page::Changes;
+        app.changes.kind = SetParamBitValue;
+        app.changes.working = true;
+        let code = "GSK RM 0x0007 (0x31)";
+        let message = describe(code);
+        assert!(message.contains(code) && message.len() > code.len());
+        let _ = app.change_event(Event::Written(Err(message.clone())));
+        assert!(matches!(app.modal, Dialog::Result(false, _, ref text) if text == &message));
     }
     #[test]
     fn parameter_tree() {
