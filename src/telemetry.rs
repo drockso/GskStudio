@@ -353,6 +353,8 @@ impl Monitor {
         if reader.failed {
             return Err(invalid(crate::i18n::tr("Сеанс GSKRM завершён")));
         }
+        let _turn=crate::device::enter(reader.ip);
+        if cancel(){return Err(io::ErrorKind::Interrupted.into());}
         self.last_request = Some(Instant::now());
         let res = exchange(&mut reader.socket, Query::Observe(f));
         if res.as_ref().is_err_and(|e| {

@@ -88,18 +88,15 @@ impl Panels {
     pub fn outline_width(&self, w: f32) -> f32 {
         Self::limit_outline(w, self.outline.unwrap_or(222.))
     }
+    pub fn reset_layout(&mut self) {
+        self.left=None; self.right=None; self.outline=None; self.navigation=None;
+    }
     pub fn navigation_height(&self, h: f32) -> f32 {
-        let default = if h < 740. {
-            354.
-        } else if h < 810. {
-            394.
-        } else {
-            434.
-        };
+        let default = if h < 740. { 169. } else if h < 810. { 189. } else { 209. };
         // Reserve room for branding, project header, tree and footer.
         self.navigation
             .unwrap_or(default)
-            .clamp(84., (h - 290.).max(84.))
+            .clamp(84., (h - 332.).max(84.))
     }
     fn change(&mut self, extent: f32, side: Side, desired: Option<f32>) {
         let w = extent;
@@ -107,7 +104,7 @@ impl Panels {
         let max = w - MARGINS - TABLE_MIN;
         match side {
             Side::Navigation => {
-                self.navigation = desired.map(|v| v.round().clamp(84., (extent - 290.).max(84.)))
+                self.navigation = desired.map(|v| v.round().clamp(84., (extent - 332.).max(84.)))
             }
             Side::Outline => self.outline = desired.map(|width| Self::limit_outline(w, width)),
             Side::Projects => {
@@ -382,12 +379,12 @@ mod tests {
         let mut p: Panels = serde_json::from_str("{}").unwrap();
         p.change(900., Side::Navigation, Some(580.));
         let mut p: Panels = serde_json::from_slice(&serde_json::to_vec(&p).unwrap()).unwrap();
-        assert_eq!(p.navigation_height(660.), 370.);
-        assert_eq!(p.navigation_height(900.), 580.);
+        assert_eq!(p.navigation_height(660.), 328.);
+        assert_eq!(p.navigation_height(900.), 568.);
         p.change(900., Side::Navigation, Some(-10.));
         assert_eq!(p.navigation_height(900.), 84.);
         p.change(900., Side::Navigation, None);
-        assert_eq!(p.navigation_height(900.), 434.);
+        assert_eq!(p.navigation_height(900.), 209.);
     }
     #[test]
     fn sizing() {

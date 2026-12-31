@@ -1,6 +1,8 @@
 #[allow(dead_code)]
 #[path = "../src/i18n.rs"]
 mod i18n;
+#[path = "../src/device.rs"]
+mod device;
 #[path = "../src/gskrm.rs"]
 pub mod gskrm;
 const USAGE: &str = "gskrm_read (--check-access|--read-probe) <IPv4 стойки>";

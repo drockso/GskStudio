@@ -25,16 +25,7 @@ impl Studio {
                 )
                 .font(rows::MONO),
                 space::horizontal(),
-                action(
-                    if d.guide {
-                        tr("Закрыть")
-                    } else {
-                        tr("Справочник параметров")
-                    },
-                    "",
-                    d.guide,
-                    Msg::Nc(E::Guide(!d.guide))
-                ),
+                txt(tr("Снимки"), 13., SUB),
                 small(
                     "settings",
                     tr("Настройки"),
@@ -46,81 +37,7 @@ impl Studio {
             .align_y(Center)
         ]
         .spacing(12);
-        if d.guide {
-            let found = crate::nc::guide_search(self.lib.model, &d.guide_query);
-            let pages = found.len().div_ceil(PAGE).max(1);
-            let mut menu = row![
-                badge(self.lib.model.to_string(), VIOLET, TINT),
-                field(tr("Номер, код или описание"), &d.guide_query, |q| {
-                    Msg::Nc(E::GuideQuery(q))
-                }).id("search").width(Fill)
-            ]
-            .spacing(10)
-            .align_y(Center);
-            if !d.guide_query.is_empty() {
-                menu = menu.push(small("x", tr("Очистить"), Msg::Nc(E::GuideQuery(String::new())), false));
-            }
-            if matches!(self.lib.model, Model::Mdi | Model::Mdc) {
-                let layout = if self.lib.model == Model::Mdi { "PRMV 1/6" } else { "PRMV 1/4" };
-                menu = menu.push(badge(layout, VIOLET, TINT));
-            }
-            body = body.push(menu);
-            let mut items = Column::new().spacing(2);
-            for n in found.iter().skip(d.guide_page * PAGE).take(PAGE) {
-                let id = match n.bit {
-                    Some(b) => format!("№{}  b{b}", n.number),
-                    None => format!("№{}", n.number),
-                };
-                let mut cells = row![
-                    bold(id, 13., VIOLET).width(92),
-                    txt(if n.code == "-" { "" } else { n.code }, 12., SUB)
-                        .font(rows::MONO)
-                        .width(144),
-                    txt(n.text, 14., INK).width(Fill)
-                ]
-                .spacing(10)
-                .align_y(Center);
-                if !n.scope.is_empty() {
-                    cells = cells.push(badge(n.scope_label(), VIOLET, TINT));
-                } else if self.lib.model == Model::Mdi {
-                    if n.address != "-" {
-                        cells = cells.push(bold(format!("≈ {}", n.address), 12., VIOLET).width(72))
-                    } else {
-                        cells = cells.push(txt("", 12., SUB).width(72))
-                    }
-                }
-                items = items
-                    .push(container(cells).padding([10, 8]))
-                    .push(line(LINE_COLOR));
-            }
-            if found.is_empty() {
-                items = items.push(txt(tr("Нет строк для показа"), 14., SUB));
-            }
-            let mut footer = row![
-                txt(format!("{} · {}", tr("Строки"), found.len()), 12., SUB),
-                space::horizontal()
-            ]
-            .spacing(10)
-            .align_y(Center);
-            if d.guide_page > 0 {
-                footer = footer.push(action(
-                    "‹",
-                    "",
-                    false,
-                    Msg::Nc(E::GuidePage(d.guide_page - 1)),
-                ));
-            }
-            footer = footer.push(txt(format!("{} / {pages}", d.guide_page + 1), 13., INK));
-            if d.guide_page + 1 < pages {
-                footer = footer.push(action(
-                    "›",
-                    "",
-                    false,
-                    Msg::Nc(E::GuidePage(d.guide_page + 1)),
-                ));
-            }
-            body = body.push(list(items).id("nc-table")).push(footer);
-        } else if d.history.is_empty() && d.local.is_none() {
+        if d.history.is_empty() && d.local.is_none() {
             body=body.push(empty("box",tr("Снимок данных ЧПУ"),
                 tr("Сохраните параметры и коррекции на ПК. Для чтения со стойки откройте «Макропеременные»."),
                 action(tr("Открыть файл"),"open",false,Msg::Nc(E::Open)).into()));

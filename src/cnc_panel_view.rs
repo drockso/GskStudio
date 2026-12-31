@@ -405,7 +405,7 @@ impl Studio {
             .push(tab("980MDi", p.standard, E::Standard(true)));
         let mut content = Column::new().width(Fill).spacing(10).padding(2);
         if p.guide {
-            content = content.push(dashboard_view::guide(msg(E::Guide)))
+            content = content.push(dashboard_view::guide(self.lib.model,msg(E::Guide)))
         }
         if let Some(err) = &p.error {
             content = content.push(

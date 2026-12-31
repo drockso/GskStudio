@@ -13,9 +13,6 @@ pub const PAGE: usize = 40;
 
 #[derive(Debug, Clone)]
 pub enum Event {
-    Guide(bool),
-    GuideQuery(String),
-    GuidePage(usize),
     Capture,
     Open,
     OpenPath(PathBuf),
@@ -33,10 +30,7 @@ pub enum Event {
 }
 #[derive(Default)]
 pub struct Data {
-    pub guide: bool,
     overrides: BTreeMap<String, String>,
-    pub guide_query: String,
-    pub guide_page: usize,
     profile: Model,
     pub history: Vec<String>,
     pub selected: Option<String>,
@@ -99,6 +93,7 @@ impl Write for Buffer {
 fn capture(cfg: Config, dir: &Path, profile: Model, mut meter: Meter) -> Result<String, String> {
     profile.check_network()?;
     let cancel = cfg.cancelled.clone();
+    let _turn=crate::device::enter(cfg.address);
     let mut client = Client::connect(cfg).map_err(error)?;
     let listing = client.list(DIR_NC).map_err(error)?;
     meter.state.total = listing
@@ -451,7 +446,6 @@ impl Data {
         self.current.starts_with(b"PRMV\x01\0\x06\0")
     }
     fn load(&mut self, net: &[String; 3], first: bool) -> Result<(), String> {
-        self.guide = false;
         self.overrides.clear();
         self.offsets.clear();
         self.current.clear();
@@ -680,6 +674,7 @@ impl Studio {
                 self.lib.history.insert(
                     0,
                     Record {
+                        mcp:self.headless, transfer:true,
                         date: library::now(),
                         target: format!("{} · {}:{}", self.lib.model, net[0], net[1]),
                         title: title.clone(),
@@ -687,7 +682,7 @@ impl Studio {
                         ok: result.is_ok(),
                     },
                 );
-                self.lib.history.truncate(150);
+                self.operation_logged();
                 self.save();
                 match result {
                     Err(e) => return self.fail(&title, e),
@@ -704,16 +699,6 @@ impl Studio {
         }
         let result = (|| -> Result<(), String> {
             match event {
-                Event::Guide(v) => {
-                    d.guide = v;
-                    d.guide_page = 0;
-                    d.guide_query.clear();
-                }
-                Event::GuideQuery(q) => {
-                    d.guide_query = q;
-                    d.guide_page = 0;
-                }
-                Event::GuidePage(p) => d.guide_page = p,
                 Event::Folder => {
                     let mut dir = root(net, profile)?;
                     if let Some(name) = &d.selected {
@@ -803,7 +788,7 @@ impl Studio {
             Ok(())
         })();
         if let Err(e) = result {
-            return self.fail(tr("Параметры ЧПУ"), e);
+            return self.fail(tr("Снимки"), e);
         }
         scroll("nc-table", 0.)
     }

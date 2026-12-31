@@ -54,6 +54,7 @@ fn connect_for(ip: Ipv4Addr, model: Model, kind: Kind) -> io::Result<Reader> {
 }
 pub fn inspect(ip: Ipv4Addr, model: Model, target: Target) -> Result<Sample, String> {
     target.validate().map_err(|e| e.to_string())?;
+    let _turn=crate::device::enter(ip);
     let mut reader = connect_for(ip, model, target.kind).map_err(|e| e.to_string())?;
     let raw = data::read(&mut reader, target).map_err(|e| e.to_string())?;
     Ok(Sample {
@@ -158,6 +159,7 @@ pub fn commit(
     authorized: impl Fn() -> bool,
 ) -> Result<Entry, String> {
     let file = path().map_err(|e| e.to_string())?;
+    let _turn=crate::device::enter(plan.sample.ip);
     let _guard = WRITER
         .try_lock()
         .map_err(|_| tr("Идёт запись данных ЧПУ").to_owned())?;
@@ -450,9 +452,6 @@ pub enum Event {
     Confirm,
     ReadDone(Result<Sample, String>),
     Written(Result<Entry, String>),
-    Refresh,
-    Page(usize),
-    Filter(Option<Origin>),
 }
 #[derive(Default)]
 pub struct Panel {
@@ -472,8 +471,6 @@ pub struct Panel {
     pub result: Option<Result<String, String>>,
     pub rows: Vec<Entry>,
     pub journal_error: Option<String>,
-    pub filter: Option<Origin>,
-    pub page: usize,
     version: u64,
     pub working: bool,
     pub writing: bool,
@@ -599,6 +596,8 @@ impl Studio {
                 return Task::none();
             }
             Written(result) if p.working => {
+                if p.kind.variable() {self.macros.invalidate();}
+                if p.kind.column().is_some() {self.workspace.tool=None;}
                 self.busy = None;
                 self.cancelling = false;
                 p.working = false;
@@ -626,7 +625,6 @@ impl Studio {
                         ))
                     }
                 }));
-                p.page = 0;
                 p.refresh(true);
                 return Task::none();
             }
@@ -635,19 +633,6 @@ impl Studio {
                 || self.busy.is_some()
                 || self.editor.active =>
             {
-                return Task::none();
-            }
-            Refresh => {
-                p.refresh(true);
-                return Task::none();
-            }
-            Page(n) => {
-                p.page = n;
-                return Task::none();
-            }
-            Filter(f) => {
-                p.filter = f;
-                p.page = 0;
                 return Task::none();
             }
             Cancel => {
@@ -1287,4 +1272,19 @@ mod tests {
         assert_eq!(row.before, "2.5");
         assert_eq!(row.observed.as_deref(), Some("1.25"));
     }
+}
+
+pub fn label(kind: Kind) -> &'static str {
+    use Kind::*;
+    tr(match kind {
+        SetMacroValue => "Записать переменную",
+        SetMacroEmpty => "Очистить переменную",
+        SetParamValue => "Параметр ЧПУ",
+        SetParamBitValue => "Бит параметра",
+        SetToolOffsetL => "Длина инструмента",
+        SetToolOffsetR => "Радиус инструмента",
+        SetToolAbrL => "Износ по длине",
+        SetToolAbrR => "Износ по радиусу",
+        SetWormOffset => "Компенсация шага",
+    })
 }

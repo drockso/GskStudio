@@ -22,6 +22,7 @@ pub enum Done {
     Selected(String),
 }
 fn download(cfg: Config, src: Source, meter: &mut Meter) -> gsk::Result<Done> {
+    let _turn=crate::device::enter(cfg.address);
     let mut client = Client::connect(cfg)?;
     let path = src.path();
     let size = client.stat(&path)?.size;
@@ -143,6 +144,7 @@ impl Studio {
                 Action::Stat,
                 tr("Выбрать УП"),
                 move |cfg, _| {
+                    let _turn=crate::device::enter(cfg.address);
                     let mut client = Client::connect(cfg.clone())?;
                     client.stat(&format!("{DIR}/{name}"))?;
                     gskrm::program_selection::select(cfg.address, &name, &cfg.cancelled)?;
@@ -239,6 +241,7 @@ impl Studio {
         self.lib.history.insert(
             0,
             Record {
+                mcp:self.headless, transfer:true,
                 date: library::now(),
                 target: format!(
                     "{} · {}:{}",
@@ -249,7 +252,7 @@ impl Studio {
                 ok,
             },
         );
-        self.lib.history.truncate(150);
+        self.operation_logged();
         self.save();
         if !ok {
             return self.fail(&title, detail);

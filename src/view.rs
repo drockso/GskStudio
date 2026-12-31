@@ -5,6 +5,8 @@ mod editor_view;
 mod mcp_view;
 #[path="changes_view.rs"]
 mod changes_view;
+#[path="workspace_view.rs"]
+mod workspace_view;
 use iced::{
     Border, Center, Color, Fill, Length, Shadow, Vector, color, font,
     widget::{
@@ -345,60 +347,21 @@ impl Studio {
         .spacing(11)
         .align_y(Center);
         let mut nav = Column::new().spacing(4);
-        for (page, key, label) in [
-            (Page::All, "library", tr("Все файлы")),
-            (Page::Stars, "star", tr("Избранное")),
-            (Page::Status, "pulse", tr("Статус ЧПУ")),
-            (Page::Panel, "kbd", tr("Панель ЧПУ")),
-            (Page::Machine, "machine", tr("Файлы на станке")),
-            (Page::Data, "box", tr("Параметры ЧПУ")),
-            (Page::Macros, "macro", tr("Макропеременные")),
-            (Page::Changes, "settings", tr("Изменение параметров")),
-            (Page::History, "history", tr("Журнал операций")),
-            (Page::Mcp, "mcp", tr("MCP Сервер")),
+        use Route::*;
+        let files = matches!(self.page,Page::All|Page::Stars|Page::Folder(_)|Page::Machine);
+        for (key,label,on,msg) in [
+            ("library",tr("Файлы"),files,Msg::Workspace(Files)),
+            ("code",tr("Редактор"),false,Msg::Ed(editor::Event::Show)),
+            ("pulse",tr("Мониторинг"),matches!(self.page,Page::Status|Page::Panel),Msg::Workspace(Monitor(dashboard::Section::Overview))),
+            ("settings",tr("Наладка"),matches!(self.page,Page::Changes|Page::Macros|Page::Data),Msg::Workspace(Setup(gskrm::data::Kind::SetParamValue,None))),
+            ("history",tr("Журнал"),self.page==Page::History,Msg::Page(Page::History))
         ] {
-            if page == Page::Panel && self.lib.model != Model::Mdi {
-                continue;
-            }
-            let on = self.page == page;
-            let c = if on { WHITE } else { PALE };
-            let mut item = row![
-                icon(key, 19., c),
-                txt(label, 14., c).font(menu_font(on))
-            ]
-            .spacing(12)
-            .align_y(Center);
-            if page == Page::Mcp && self.mcp.active() {
-                item = item.push(space::horizontal()).push(container(space::horizontal()).width(8).height(8).style(fill(color!(0x59e8b6),4.)));
-            }
-            if page == Page::Stars && !self.lib.stars.is_empty() {
-                item = item.push(space::horizontal()).push(txt(
-                    self.lib.stars.len().to_string(),
-                    12.,
-                    c,
-                ))
-            }
-            nav = nav.push(
-                button(item.width(Fill))
-                    .padding([if self.height<740.{4}else if self.height<810.{6}else{8}, 11])
-                    .style(side_btn(on))
-                    .on_press(Msg::Page(page)),
-            );
+            let c=if on {WHITE}else{PALE};
+            nav=nav.push(button(row![icon(key,19.,c),txt(label,14.,c).font(menu_font(on))]
+                .spacing(12).align_y(Center).width(Fill))
+                .padding([if self.height<740.{4}else if self.height<810.{6}else{8},11])
+                .style(side_btn(on)).on_press(msg));
         }
-        nav = nav.push(
-            button(
-                row![
-                    icon("code", 19., LILAC),
-                    bold(tr("Редактор G-кода"), 13., PALE)
-                ]
-                .spacing(12)
-                .align_y(Center)
-                .width(Fill),
-            )
-            .padding([12, 13])
-            .style(side_btn(false))
-            .on_press(Msg::Ed(editor::Event::Show)),
-        );
         let section = row![
             bold(tr("ПРОЕКТЫ"), 11., DIM),
             space::horizontal(),
@@ -536,6 +499,10 @@ impl Studio {
                 self.divider(panels::Side::Navigation),
                 container(section).padding([0, 9]),
                 list(roots.width(Fill)),
+                button(row![icon("mcp",17.,PALE),txt(tr("MCP Сервер"),13.,PALE),space::horizontal(),
+                    container(space::horizontal()).width(8).height(8).style(fill(if self.mcp.active(){color!(0x59e8b6)}else{DIM},4.))]
+                    .spacing(10).align_y(Center).width(Fill)).padding(9).style(side_btn(self.page==Page::Mcp))
+                    .on_press(Msg::Page(Page::Mcp)),
                 settings
             ]
             .spacing(if self.height<740.{4}else if self.height<810.{6}else{8}),
@@ -561,7 +528,7 @@ impl Studio {
         } else {
             self.items.len()
         };
-        if !matches!(self.page,Page::Macros|Page::Status|Page::Panel|Page::Mcp|Page::Changes) {title = title.push(badge(count.to_string(), VIOLET, color!(0xe9e6ff)));}
+        if !matches!(self.page,Page::Macros|Page::Status|Page::Panel|Page::Mcp|Page::Changes|Page::History) {title = title.push(badge(count.to_string(), VIOLET, color!(0xe9e6ff)));}
         if let Page::Folder(i) = self.page {
             if self.lib.folder(i).is_some_and(|f| f.parent == 0) {
                 title = title.push(action(
@@ -618,7 +585,7 @@ impl Studio {
                         Msg::Nc(nc::Event::Capture),
                     ))
             }
-            Page::History if count > 0 => {
+            Page::History if (count>0 || workspace::has_background_records()) && self.workspace.log_kind==0 => {
                 title = title.push(action(
                     tr("Очистить журнал"),
                     "x",
@@ -848,7 +815,7 @@ impl Studio {
                 "search",
                 tr("Нет совпадений"),
                 tr("Измените запрос или сбросьте фильтры."),
-                action(tr("Сбросить"), "refresh", false, Msg::Page(self.page)).into(),
+                action(tr("Сбросить"), "refresh", false, Msg::Workspace(Route::ResetFiles)).into(),
             )
         } else if remote {
             let (title, details) = match self.remote.as_ref().and_then(|c| c.get(&self.machine_dir))
@@ -866,12 +833,12 @@ impl Studio {
                 details,
                 action(tr("Получить список"), "download", true, Msg::Refresh).into(),
             )
-        } else if self.page == Page::Stars {
+        } else if self.page == Page::Stars || self.workspace.favorites {
             empty(
                 "star",
                 tr("Здесь будет избранное"),
                 tr("Нажмите звезду рядом с файлом, чтобы быстро вернуться к нему."),
-                action(tr("Все файлы"), "library", false, Msg::Page(Page::All)).into(),
+                action(tr("Все файлы"), "library", false, Msg::Workspace(Route::ResetFiles)).into(),
             )
         } else if let Page::Folder(id) = self.page
             && self.lib.folder(id).is_some_and(|f| f.is_ladder())
@@ -1246,54 +1213,6 @@ impl Studio {
             .style(card)
             .into()
     }
-    fn journal(&self) -> El<'_> {
-        let content = if self.lib.history.is_empty() {
-            empty(
-                "history",
-                tr("Операций пока нет"),
-                tr("Здесь будут результаты передач, проверок и запросов каталога."),
-                action(tr("К файлам"), "library", false, Msg::Page(Page::All)).into(),
-            )
-        } else {
-            let mut col = Column::new().width(Fill);
-            for rec in &self.lib.history {
-                let status = if rec.ok {
-                    tile("check", 36., GREEN, color!(0xe3f6ee))
-                } else {
-                    tile("warn", 36., RED, color!(0xffedf1))
-                };
-                col = col
-                    .push(
-                        container(
-                            row![
-                                status,
-                                column![
-                                    bold(rec.title.as_str(), 14., INK),
-                                    txt(rec.detail.as_str(), 13., SUB)
-                                ]
-                                .spacing(6)
-                                .width(Fill),
-                                column![
-                                    txt(rec.date.as_str(), 13., SUB),
-                                    txt(rec.target.as_str(), 12., MUTED)
-                                ]
-                                .spacing(6)
-                            ]
-                            .align_y(Center)
-                            .spacing(16),
-                        )
-                        .padding(18),
-                    )
-                    .push(line(LINE_COLOR))
-            }
-            list(col).into()
-        };
-        container(content)
-            .width(Fill)
-            .height(Fill)
-            .style(card)
-            .into()
-    }
     fn library_view(&self) -> El<'_> {
         let work: El = if self.page == Page::Data {
             self.nc_view()
@@ -1318,8 +1237,8 @@ impl Studio {
             .height(Fill)
             .into()
         };
-        let mut content = column![self.top(), work]
-            .spacing(if matches!(self.page,Page::Status|Page::Panel) {10}else{20})
+        let mut content = column![self.top(), self.workspace_tabs(), work]
+            .spacing(10)
             .padding(iced::Padding {
                 top: 24.,
                 right: 24.,
@@ -1757,7 +1676,7 @@ impl Studio {
                     if self.modal == Dialog::ClearLog {
                         heading = tr("Очистить журнал?").into();
                         section = section.push(txt(
-                            tr("Все сохранённые записи об операциях будут удалены из Studio."),
+                            tr("Журнал операций Studio будет очищен. Аудит изменений ЧПУ сохранится."),
                             14.,
                             SUB,
                         ));
@@ -1812,6 +1731,12 @@ impl Studio {
                 }
                 Dialog::Settings => {
                     heading = tr("Настройки").into();
+                    section=section.push(self.settings_tabs());
+                    submit_icon="save";
+                    if self.workspace.connection_help {
+                        section=section.push(workspace_view::connection_help(self.model))
+                            .push(action(tr("Подключение"),"settings",false,Msg::Workspace(Route::Help)));
+                    } else if self.workspace.interface {
                     let languages = iced::widget::pick_list(
                         Language::ALL,
                         Some(self.language),
@@ -1824,7 +1749,6 @@ impl Studio {
                     .text_size(14)
                     .width(190)
                     .padding(9);
-                    submit_icon = "save";
                     section = section
                         .push(
                             row![
@@ -1837,6 +1761,8 @@ impl Studio {
                             .align_y(Center),
                         )
                         .push(line(LINE_COLOR));
+                    section=section.push(action(tr("Сбросить ширину панелей"),"refresh",false,Msg::Workspace(Route::ResetLayout)));
+                    } else {
                     let models = iced::widget::pick_list(
                         Model::ALL,
                         (self.model != Model::Unselected).then_some(self.model),
@@ -1888,7 +1814,8 @@ impl Studio {
                             txt(e, 13., AMBER).into()
                         } else {
                             pair(tr("Каталог программ"), DIR)
-                        });
+                        }).push(action(tr("Как включить"),"info",false,Msg::Workspace(Route::Help)));
+                    }
                     submit = Some((tr("Сохранить"), Msg::Accept));
                 }
                 Dialog::Code => {

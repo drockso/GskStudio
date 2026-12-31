@@ -283,6 +283,7 @@ fn value(data: &[u8]) -> io::Result<Option<f32>> {
 }
 
 pub struct Reader {
+    ip:Ipv4Addr,
     socket: TcpStream,
     pub model: String,
     failed: bool,
@@ -343,6 +344,8 @@ impl Reader {
         Self::open_for(addr, "980MDi")
     }
     fn open_for(addr: SocketAddr, expected: &str) -> io::Result<Self> {
+        let std::net::IpAddr::V4(ip)=addr.ip() else{return Err(invalid("expected IPv4"))};
+        let _turn=crate::device::enter(ip);
         let mut socket = session(addr)?;
         let model = if expected == "980MDi" {
             identify(&mut socket)
@@ -350,6 +353,7 @@ impl Reader {
             identify_for(&mut socket, expected)
         }.map_err(rm_stage("GetCncTypeName"))?;
         Ok(Self {
+            ip,
             socket,
             model,
             failed: false,
@@ -366,6 +370,7 @@ impl Reader {
             return Err(invalid(tr("Сеанс GSKRM завершён")));
         }
         self.failed = true;
+        let _turn=crate::device::enter(self.ip);
         let data = match exchange(&mut self.socket, Query::Variable(number)) {
             Err(e) if matches!(e.kind(),io::ErrorKind::Unsupported | io::ErrorKind::ResourceBusy) => {
                 self.failed = false;

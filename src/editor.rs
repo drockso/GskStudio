@@ -214,7 +214,7 @@ fn same(a: &Path, b: &Path) -> bool {
 }
 
 impl Document {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             remote: None,
             path: None,
@@ -248,7 +248,7 @@ impl Document {
         }
         Ok((bytes, version))
     }
-    fn open(path: &Path) -> io::Result<Self> {
+    pub(crate) fn open(path: &Path) -> io::Result<Self> {
         let (bytes, version) = Self::read(path)?;
         Self::from_disk(path, bytes, version)
     }
@@ -308,12 +308,18 @@ impl Document {
     fn save(&mut self, path: &Path) -> io::Result<()> {
         self.persist_document(path, false)
     }
-    fn persist_document(&mut self, path: &Path, new_file: bool) -> io::Result<()> {
-        let bytes = if !self.dirty && self.path.is_some() {
-            self.original.clone()
-        } else {
-            self.format.encode(&self.content.text())?
-        };
+    pub(crate) fn mark_uploaded(&mut self) {
+        if let Ok(bytes)=self.export_bytes(){
+            self.original=bytes;
+            self.dirty=false;
+            self.conflict=false;
+        }
+    }
+    pub(crate) fn export_bytes(&self)->io::Result<Vec<u8>> {
+        if !self.dirty && self.path.is_some() {Ok(self.original.clone())} else {self.format.encode(&self.content.text())}
+    }
+    pub(crate) fn persist_document(&mut self, path: &Path, new_file: bool) -> io::Result<()> {
+        let bytes=self.export_bytes()?;
         let current = self.path.as_ref().is_some_and(|p| same(p, path));
         let mut tmp = tempfile::NamedTempFile::new_in(path.parent().unwrap_or(Path::new(".")))?;
         tmp.write_all(&bytes)?;
@@ -379,7 +385,7 @@ impl Document {
         self.content = Content::with_text(&s.text);
         self.content.move_to(s.cursor);
     }
-    fn history(&mut self, redo: bool) {
+    pub(crate) fn history(&mut self, redo: bool) {
         let stack = if redo { &mut self.redo } else { &mut self.undo };
         if let Some(s) = stack.pop() {
             let now = self.snapshot();
@@ -561,7 +567,7 @@ fn outline(text: &str) -> Vec<(usize, String, String)> {
 
 // Operate on leading block numbers only. Comments, program headers and
 // block-delete prefixes must remain intact. Never rewrite jump targets.
-fn blocks(text: &str, add: bool) -> Result<String, &'static str> {
+pub(crate) fn blocks(text: &str, add: bool) -> Result<String, &'static str> {
     let mut n = 0;
     let mut result = Vec::new();
     for line in text.split('\n') {
@@ -910,7 +916,8 @@ impl Studio {
                 w.active = !w.docs.is_empty();
                 w.check()
             }
-            Save(false) | Send if w.current().is_some_and(|doc|doc.remote.is_some()) => return self.save_remote(),
+            Save(false) if w.current().is_some_and(|doc|doc.remote.is_some()) => return self.save_remote(),
+            Send if w.current().is_some_and(|doc|doc.remote.is_some()) => return Task::none(),
             Save(copy) => match w.save(copy) {
                 Ok(true) => {
                     w.message = tr("Сохранено").into();

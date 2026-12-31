@@ -307,6 +307,8 @@ fn modbus(ip: Ipv4Addr, first: u16, last: u16, job: &Job) -> io::Result<(String,
     if ip.is_multicast() || ip.is_broadcast() || ip.is_unspecified() {
         return Err(invalid("IPv4"));
     }
+    let _turn=crate::device::enter(ip);
+    job.check()?;
     let mut s = TcpStream::connect_timeout(&SocketAddr::from((ip, 502)), timeout)?;
     s.set_read_timeout(Some(timeout))?;
     s.set_write_timeout(Some(timeout))?;

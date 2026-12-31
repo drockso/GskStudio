@@ -76,6 +76,7 @@ impl Session {
                     closed: closed.clone(),
                     epoch: data_policy.load(Ordering::SeqCst),
                 });
+                let mut api = tools::v2::Api::default();
                 app.rebuild();
                 let mut revision = policy.load(Ordering::SeqCst);
                 let mut streams = SelectAll::new();
@@ -124,12 +125,16 @@ impl Session {
                                 }
                                 app.lib.mcp_data_write = epoch & 1 != 0;
                                 let mut tasks = Vec::new();
-                                let result = match app.dispatch_tool(
-                                    &call.name,
-                                    &call.args,
-                                    &mut tasks,
-                                    || !reply.is_closed(),
-                                ) {
+                                let outcome = if !call.legacy {
+                                    api.call(&mut app, &call.name, &call.args, &mut tasks, || {
+                                        !reply.is_closed()
+                                    })
+                                } else {
+                                    app.dispatch_tool(&call.name, &call.args, &mut tasks, || {
+                                        !reply.is_closed()
+                                    })
+                                };
+                                let result = match outcome {
                                     Ok(v) => tool_result(v, false),
                                     Err(err) => tool_result(json!({"error":err}), true),
                                 };

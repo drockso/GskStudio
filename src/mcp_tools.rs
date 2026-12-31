@@ -6,6 +6,10 @@ use std::time::Instant;
 pub(crate) mod data;
 #[path = "mcp_files.rs"]
 mod files;
+#[path="mcp_reports.rs"]
+mod reports;
+#[path="mcp_v2.rs"]
+pub(crate) mod v2;
 type Res<T> = Result<T, String>;
 
 const SPECS: &[(&str, &str, &str, &str)] = &[
@@ -316,12 +320,7 @@ impl Studio {
             return Ok(self.tool_state());
         }
         if op=="guide" && matches!(name,"panel"|"dashboard"|"macros") {
-            let mut lines=vec![tr("Параметры состояния · 980MDi-H"),tr("На остановленном станке сверьте подсказку бита на экране. Если назначение отличается, ничего не меняйте."),tr("0780 · BIT4 (GLINK) — удалённый мониторинг. Пятый справа.")];
-            if name=="macros" {
-                lines.extend(["Modbus TCP · 502",tr("0701 · BIT3 (MODBUS) — связь Modbus. Четвёртый справа."),tr("Для выбранного протокола установите только его бит в 1. Остальные биты сохраните. Используйте доверенную сеть.")]);
-            } else {
-                lines.extend([tr("Установите GLINK в 1, сохранив остальные биты. Для GSKRM включать Modbus не требуется."),tr("Проверьте IP стойки в настройках Studio. Для GSKRM используется TCP 6000. Нажмите F5 для разового чтения."),tr("Используйте доверенную сеть. Показания обновляются с задержкой. Состояние станка проверяйте на панели ЧПУ.")]);
-            }
+            let lines=workspace::instructions(self.lib.model,name=="macros");
             return Ok(json!({"gskrm_port":6000,"instructions":lines}));
         }
         if name == "history" && op == "list" {
@@ -836,21 +835,7 @@ impl Studio {
                 let p = &self.cnc_panel;
                 let event = match op {
                     "read" => {
-                        let frame=p.sample.as_ref().map(|s|{
-                            let v=&s.data;
-                            let signals=p.mapped().into_iter().map(|key| json!({
-                                "name":key.name,
-                                "x":key.x.map(|b| b.address('X')), "input":key.x.map(|b|b.on(&v.x)),
-                                "y":key.y.map(|b| b.address('Y')), "lamp":key.y.map(|b|b.on(&v.y))
-                            })).collect::<Vec<_>>();
-                            json!({"at":s.at,"age_ms":s.received.elapsed().as_millis(),"interval_ms":s.interval.map(|t|t.as_millis()),
-                                "mode":dashboard::mode_label(v.mode),"state":dashboard::state_label(v.state),
-                                "x18_29":v.x,"y18_29":v.y,"signals":signals})
-                        });
-                        return Ok(
-                            json!({"read_only":true,"raw":p.raw,"busy":p.busy,"watch":p.watch,"stale":p.stale(),"error":p.error,
-                            "target_ms":dashboard::REFRESH.as_millis(),"layout":p.layout(),"sample":frame,"changes":p.changes}),
-                        );
+                        return self.panel_report();
                     }
                     "raw" => P::Raw(flag()?),
                     "stop" => P::Stop,
@@ -874,24 +859,7 @@ impl Studio {
                 check(self.page == Page::Status, "Navigate to status")?;
                 let d = &self.dashboard;
                 if op == "read" {
-                    let history = d
-                        .log_sample
-                        .as_ref()
-                        .map(|x| x.data.log.iter().skip(off).take(lim).collect::<Vec<_>>())
-                        .unwrap_or_default();
-                    let sample=d.sample.as_ref().map(|x|{
- let s=&x.data;
- let axes=s.axes.iter().enumerate().filter(|(_,c)|c.is_ascii_alphabetic()).map(|(i,c)|json!({"axis":*c as char,"absolute":s.coord[0].get(i),"relative":s.coord[1].get(i),"machine":s.coord[2].get(i),"remaining":s.coord[3].get(i),"unit":s.units.get(i)})).collect::<Vec<_>>();
- json!({"at":x.at,"age_ms":x.received.elapsed().as_millis(),"elapsed_ms":x.elapsed.as_millis(),"interval_ms":x.interval.map(|t|t.as_millis()),
- "mode":s.mode,"mode_name":s.mode.and_then(dashboard::mode_label),"state":s.state,"state_name":s.state.and_then(dashboard::state_label),"emergency":s.emergency,"model":s.model,"program":s.program,"main":s.main,"line":s.line,"block":s.block,"tool":s.tool,"axes":axes,"precision":s.precision,
- "feed":&s.rates[..3],"spindle":&s.rates[3..6],"rate_order":["command","actual","override"],"rapid":s.rates[6],"jog":s.rates[7],"handwheel":s.rates[8],
- "g":s.g,"m":s.m,"parts":s.parts,"runtime":s.runtime,"cutting":s.cutting,"time_unit":if d.raw_seconds{"s"}else{"ms"},
- "offsets":s.offsets,"group":s.group,"groups":s.groups,"access":s.access,"files":s.files,"pitch_count":s.pitch_count,
- "alarms":s.alarms,"messages":s.messages,"log_count":s.log_count,"history":history,"unavailable":s.unavailable.iter().map(|(f,e)|(format!("{f:?}"),e)).collect::<Vec<_>>()})
- });
-                    return Ok(
-                        json!({"history_loaded":d.log_sample.as_ref().map(|x|x.data.log.len()),"history_at":d.log_sample.as_ref().map(|x|&x.at),"history_progress":d.log_progress,"busy":d.busy,"watch":d.watch,"target_ms":dashboard::REFRESH.as_millis(),"error":d.error,"answer":d.answer,"sample":sample,"trends":d.points,"work_offsets_g54_through_g59":d.work.as_deref()}),
-                    );
+                    return self.dashboard_report(off,lim);
                 }
                 let e = match op {
                     "watch" | "history" | "refresh" | "inspect" => {
@@ -946,14 +914,7 @@ impl Studio {
                 check(self.page == Page::Macros, "Navigate to macros")?;
                 let m = &self.macros;
                 if op == "read" {
-                    let range = m.range(self.lib.macro_modbus);
-                    let values = m.result.as_ref().and_then(|v| v.as_ref().ok());
-                    let rows = values.map(|(_, v)| v).unwrap_or(&m.partial);
-                    let (lo, hi) = range.unwrap_or((1, 0));
-                    return Ok(
-                        json!({"busy":m.busy,"protocol":if self.lib.macro_modbus{"modbus"}else{"gskrm"},"range":range,"received":rows.len(),"model":values.map(|v|&v.0),"error":m.result.as_ref().and_then(|r|r.as_ref().err()),
- "values":macros::ids(lo,hi).zip(rows).filter(|(_,r)| !m.hide_empty || !matches!(r,Ok(None))).skip(off).take(lim).map(|(n,r)|json!({"number":n,"value":r.as_ref().ok(),"error":r.as_ref().err()})).collect::<Vec<_>>() }),
-                    );
+                    return self.macros_report(off,lim);
                 }
                 match op {
                     "hide" => act!(Msg::Macro(Mac::Hide(flag()?))),
@@ -992,10 +953,7 @@ impl Studio {
                 check(self.page == Page::Data, "Navigate to parameters")?;
                 let d = &self.nc;
                 if op == "read" {
-                    let (n, rows) = d.filtered();
-                    return Ok(
-                        json!({"history":d.history,"selected":d.selected,"file":d.local,"compare":d.compare,"kind":d.kind,"kinds":self.lib.model.files(),"availability":d.availability,"query":d.query,"raw":d.raw,"nonzero":d.nonzero,"labelled":d.labelled,"group":d.group,"groups":nc::GROUPS,"page":d.page,"page_size":nc::PAGE,"total":n,"warning":d.warning,"rows":rows.iter().map(|r|json!({"id":r.id,"description":r.label,"value":r.value,"old":r.old})).collect::<Vec<_>>() }),
-                    );
+                    return self.snapshot_report();
                 }
                 if op == "guide" {
                     let model = self.lib.model;

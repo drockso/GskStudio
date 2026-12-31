@@ -32,6 +32,10 @@ pub struct Library {
 }
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Record {
+    #[serde(default)]
+    pub transfer: bool,
+    #[serde(default)]
+    pub mcp: bool,
     pub date: String,
     pub target: String,
     pub title: String,

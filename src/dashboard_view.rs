@@ -66,28 +66,6 @@ fn heading<'a>(key: &str, label: &'static str) -> Row<'a, Msg> {
         .spacing(8)
         .align_y(Center)
 }
-fn tab<'a>(title: &'static str, selected: bool, event: E) -> Button<'a, Msg> {
-    button(bold(title, 13., if selected { VIOLET } else { SUB }))
-        .padding([8, 12])
-        .style(if selected {
-            btn(
-                color!(0xe6e3ff),
-                color!(0xdedaff),
-                Color::TRANSPARENT,
-                VIOLET,
-                9.,
-            )
-        } else {
-            btn(
-                Color::TRANSPARENT,
-                color!(0xe9edf6),
-                Color::TRANSPARENT,
-                SUB,
-                9.,
-            )
-        })
-        .on_press(msg(event))
-}
 fn bars<'a>(v: Option<f32>, accent: Color) -> El<'a> {
     let Some(value) = v else {
         return container(space::horizontal())
@@ -381,7 +359,9 @@ fn code_group<'a>(s: &'a Snapshot, width: f32) -> El<'a> {
     }
     section(items)
 }
-pub(super) fn guide<'a>(close: Msg) -> El<'a> {
+pub(super) fn guide<'a>(model:Model,close: Msg) -> El<'a> {
+    if model!=Model::Mdi{return section(column![workspace_view::connection_help(model),action(tr("Закрыть"),"x",false,close)].spacing(12))}
+    let text=workspace::instructions(model,false);
     let mut bits = row![txt("0780", 15., INK).font(rows::MONO)]
         .spacing(6)
         .align_y(Center);
@@ -400,13 +380,13 @@ pub(super) fn guide<'a>(close: Msg) -> El<'a> {
     }
     let steps=column![
         heading("info",tr("Как включить GSKRM")).push(space::horizontal()).push(small("x",tr("Закрыть"),close,false)),
-        txt(tr("На остановленном станке сверьте подсказку бита на экране. Если назначение отличается, ничего не меняйте."),14.,INK),
-        row![badge("1",VIOLET,TINT),bold(tr("Параметры состояния · 980MDi-H"),14.,INK)].spacing(9).align_y(Center),
-        row![badge("2",VIOLET,TINT),txt(tr("0780 · BIT4 (GLINK) — удалённый мониторинг. Пятый справа."),14.,INK)].spacing(9).align_y(Center),
+        txt(text[1],14.,INK),
+        row![badge("1",VIOLET,TINT),bold(text[0],14.,INK)].spacing(9).align_y(Center),
+        row![badge("2",VIOLET,TINT),txt(text[2],14.,INK)].spacing(9).align_y(Center),
         bits,
-        txt(tr("Установите GLINK в 1, сохранив остальные биты. Для GSKRM включать Modbus не требуется."),14.,INK),
-        row![badge("3",VIOLET,TINT),txt(tr("Проверьте IP стойки в настройках Studio. Для GSKRM используется TCP 6000. Нажмите F5 для разового чтения."),14.,INK).width(Fill)].spacing(9).align_y(Center),
-        txt(tr("Используйте доверенную сеть. Показания обновляются с задержкой. Состояние станка проверяйте на панели ЧПУ."),13.,AMBER)
+        txt(text[3],14.,INK),
+        row![badge("3",VIOLET,TINT),txt(text[4],14.,INK).width(Fill)].spacing(9).align_y(Center),
+        txt(text[5],13.,AMBER)
     ].spacing(10);
     section(steps)
 }
@@ -624,7 +604,7 @@ fn diagnostics<'a>(d: &'a Dashboard, s: &'a Snapshot) -> El<'a> {
     let mut form = column![
         heading("search", tr("Чтение по номеру")),
         line(LINE_COLOR),
-        pick_list(&Probe::ALL[..], Some(d.probe), |p| msg(E::Select(p)))
+        pick_list(&[Probe::Diagnostic, Probe::Plc][..], Some(d.probe), |p| msg(E::Select(p)))
             .style(pick_style)
             .menu_style(pick_menu)
             .font(ui_font())
@@ -684,11 +664,11 @@ fn diagnostics<'a>(d: &'a Dashboard, s: &'a Snapshot) -> El<'a> {
                     heading("history", tr("Единицы счётчиков"))
                         .push(space::horizontal())
                         .push(tip(
-                            tab("s", d.raw_seconds, E::Scale(true)),
+                            workspace_view::chip("s", d.raw_seconds, msg(E::Scale(true))),
                             tr("Исходные значения в секундах")
                         ))
                         .push(tip(
-                            tab("ms", !d.raw_seconds, E::Scale(false)),
+                            workspace_view::chip("ms", !d.raw_seconds, msg(E::Scale(false))),
                             tr("Исходные значения в миллисекундах")
                         ))
                 )
@@ -710,25 +690,7 @@ fn diagnostics<'a>(d: &'a Dashboard, s: &'a Snapshot) -> El<'a> {
         }
         body = body.push(section(missing));
     }
-    body.push(
-        row![
-            action(tr("Параметры ЧПУ"), "box", false, Msg::Page(Page::Data)),
-            action(
-                tr("Макропеременные"),
-                "macro",
-                false,
-                Msg::Page(Page::Macros)
-            ),
-            action(
-                tr("Файлы на станке"),
-                "machine",
-                false,
-                Msg::Page(Page::Machine)
-            )
-        ]
-        .spacing(8),
-    )
-    .into()
+    body.into()
 }
 fn alarms<'a>(d: &'a Dashboard, s: &'a Snapshot) -> El<'a> {
     let mut active = column![heading("warn", tr("Активные аварии")), line(LINE_COLOR)].spacing(12);
@@ -864,31 +826,9 @@ impl Studio {
                 .push(action("F5", "refresh", false, msg(E::Read)))
                 .push(action(tr("Наблюдать"), "pulse", true, msg(E::Watch)));
         }
-        let menu = row![
-            tab(
-                tr("Обзор"),
-                d.section == Section::Overview,
-                E::Section(Section::Overview)
-            ),
-            tab(
-                tr("Аварии"),
-                d.section == Section::Alarms,
-                E::Section(Section::Alarms)
-            ),
-            tab(
-                tr("Диагностика"),
-                d.section == Section::Details,
-                E::Section(Section::Details)
-            ),
-            space::horizontal(),
-            icon("shield", 15., GREEN),
-            txt(tr("Только чтение"), 12., GREEN)
-        ]
-        .spacing(6)
-        .align_y(Center);
         let mut content = Column::new().spacing(GAP).width(Fill).padding(2);
         if d.guide {
-            content = content.push(guide(msg(E::Guide)))
+            content = content.push(guide(self.lib.model,msg(E::Guide)))
         }
         if let Some(err) = &d.error {
             content = content.push(
@@ -957,7 +897,7 @@ impl Studio {
             12.,
             SUB,
         ));
-        column![status, menu, list(content).id("status-list")]
+        column![status, list(content).id("status-list")]
             .spacing(10)
             .into()
     }
@@ -1059,6 +999,11 @@ fn dashboard_preview() {
         ("changes", 1360, 830),
         ("changessmall",1060,660),
         ("changesreview",1060,720),
+        ("tools",1060,660),
+        ("journal",1060,660),
+        ("macros",1060,660),
+        ("settings",1060,660),
+        ("snapshots",1060,660),
     ] {
         if name.starts_with("panel") {
             app.page = Page::Panel;
@@ -1122,6 +1067,24 @@ fn dashboard_preview() {
             p.value = "1".into();
             p.review = (name=="changesreview").then(||sample.review("1").unwrap());
             p.sample = Some(sample);
+        }
+        match name{
+            "tools"=>{
+                app.changes.review=None;
+                app.changes.sample=None;
+                app.changes.index.clear();
+                app.changes.kind=crate::gskrm::data::Kind::SetToolOffsetL;
+                app.workspace.tool_index="3".into();
+                app.workspace.tool=Some(workspace::ToolRow{number:3,group:None,values:["102.287","0.001","1.2","-0.01"].map(str::to_string).to_vec(),at:"18:54:01".into()});
+            }
+            "journal"=>app.page=Page::History,
+            "macros"=>{
+                app.page=Page::Macros;
+                app.macros.result=Some(Ok(("GSK980MDi".into(),vec![Ok(Some(2.969)),Ok(Some(-298.701)),Ok(None)])));
+            }
+            "settings"=>{let _=app.modal(Dialog::Settings);}
+            "snapshots"=>{app.modal=Dialog::None;app.page=Page::Data;}
+            _=>()
         }
         app.width = width as f32;
         app.height = height as f32;

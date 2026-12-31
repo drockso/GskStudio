@@ -89,7 +89,7 @@ impl Studio {
         let paths = self.folder_programs(id);
         self.prepare_batch(paths, true)
     }
-    fn folder_programs(&self, id: usize) -> Vec<PathBuf> {
+    pub(crate) fn folder_programs(&self, id: usize) -> Vec<PathBuf> {
         self.lib
             .folders
             .iter()

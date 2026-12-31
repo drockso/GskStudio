@@ -126,11 +126,11 @@ impl Studio {
             conn = conn.push(txt(&p.error[..], 14., RED))
         }
         let guide=column![
- row![tile("settings",31.,VIOLET,TINT),bold(tr("Как подключить"),17.,INK),space::horizontal(),badge("Streamable HTTP",VIOLET,TINT)].align_y(Center).spacing(10),
+ row![tile("settings",31.,VIOLET,TINT),bold(tr("Как подключить"),17.,INK),space::horizontal(),badge("MCP v2  ·  Streamable HTTP",VIOLET,TINT)].align_y(Center).spacing(10),
  step("1","В клиенте добавьте MCP-сервер с транспортом Streamable HTTP и вставьте адрес. Оставьте Studio открытой."),
  step("2","Скопируйте ключ и добавьте заголовок Authorization. После Bearer поставьте пробел и вставьте ключ."),
  step("3","Для Codex вместо ручной настройки вставьте скопированную конфигурацию в %USERPROFILE%\\.codex\\config.toml и перезапустите клиент."),
- step("4","Попросите модель вызвать studio_state. Счётчик вызовов выше покажет подключение."),
+ step("4","Попросите модель вызвать capabilities. Для старых клиентов добавьте /v1 к адресу."),
  line(LINE_COLOR),
  row![icon("warn",18.,AMBER),txt(tr("Ключ и конфигурация дают доступ к файлам и ЧПУ. Не публикуйте ключ. После его смены обновите клиент."),13.,AMBER).width(Fill)].spacing(10)
  ].spacing(12);

@@ -5,6 +5,7 @@ use crate::{
     gskrm::data::{Kind, Target},
 };
 use std::sync::atomic::AtomicU64;
+#[derive(Clone)]
 pub(crate) struct Scope {
     pub ip: String,
     pub port: String,

@@ -629,3 +629,30 @@ O8999.CNC занят другой программой. Файл сохранё�
 Общий	Common	Allgemein	General	Général	通用
 Канал	Channel	Kanal	Canal	Canal	通道
 Модель в настройках не совпадает с ответом ЧПУ	Configured model differs from the CNC response	Eingestelltes Modell stimmt nicht mit der CNC-Antwort überein	El modelo configurado no coincide con la respuesta del CNC	Le modèle configuré diffère de la réponse de la CN	设置的型号与数控系统响应不符
+Файлы	Files	Dateien	Archivos	Fichiers	文件
+Редактор	Editor	Editor	Editor	Éditeur	编辑器
+Мониторинг	Monitoring	Überwachung	Monitorización	Surveillance	监控
+Наладка	Setup	Einrichten	Ajustes	Réglages	调试
+Журнал	Journal	Protokoll	Registro	Journal	日志
+На компьютере	On PC	Auf dem PC	En el PC	Sur le PC	本机
+На станке	On CNC	Auf der CNC	En el CNC	Sur la CN	数控系统
+Интерфейс	Interface	Oberfläche	Interfaz	Interface	界面
+Сбросить ширину панелей	Reset panel sizes	Panelgrößen zurücksetzen	Restablecer paneles	Réinitialiser les volets	重置面板大小
+Все операции	All operations	Alle Vorgänge	Todas las operaciones	Toutes les opérations	全部操作
+Передачи файлов	File transfers	Dateiübertragungen	Transferencias	Transferts	文件传输
+Изменения ЧПУ	CNC changes	CNC-Änderungen	Cambios de CNC	Modifications CN	数控变更
+Инструменты	Tools	Werkzeuge	Herramientas	Outils	刀具
+Ресурс	Life	Standzeit	Vida útil	Durée de vie	寿命
+Группа	Group	Gruppe	Grupo	Groupe	组
+Использовано	Used	Verbraucht	Usado	Utilisé	已用
+Состояние	State	Zustand	Estado	État	状态
+Для изменения выберите ячейку. Значение будет прочитано заново.	Select a cell to edit it. The value will be read again.	Zum Ändern eine Zelle wählen. Der Wert wird erneut gelesen.	Elija una celda para editarla. Se volverá a leer el valor.	Sélectionnez une cellule à modifier. La valeur sera relue.	选择单元格以编辑。将重新读取其值。
+Журнал операций Studio будет очищен. Аудит изменений ЧПУ сохранится.	Clear Studio operations and keep the CNC audit log.	Studio-Protokoll löschen und CNC-Audit behalten.	Borrar el registro de Studio y conservar la auditoría CNC.	Effacer le journal Studio et conserver l’audit CN.	清除 Studio 操作日志，保留数控变更记录。
+Поиск	Search	Suche	Buscar	Recherche	搜索
+Успешно	Success	Erfolgreich	Correcto	Réussite	成功
+Ошибки	Errors	Fehler	Errores	Erreurs	错误
+Попросите модель вызвать capabilities. Для старых клиентов добавьте /v1 к адресу.	Ask the model to call capabilities. Append /v1 to the URL for older clients.	Lassen Sie das Modell capabilities aufrufen. Für ältere Clients /v1 an die URL anhängen.	Pida al modelo que llame a capabilities. Para clientes anteriores añada /v1 a la URL.	Demandez au modèle d’appeler capabilities. Ajoutez /v1 à l’adresse pour les anciens clients.	请让模型调用 capabilities。旧版客户端请在地址后添加 /v1。
+Сверьте настройки связи с руководством выбранной модели. Назначение битов зависит от стойки.	Check the connection settings in the selected model’s manual. Bit assignments vary by controller.	Verbindungseinstellungen im Modellhandbuch prüfen. Bitbelegungen sind steuerungsabhängig.	Consulte la configuración de conexión en el manual del modelo. Los bits dependen del control.	Vérifiez la connexion dans le manuel du modèle sélectionné. Les bits dépendent de la CN.	请参阅所选型号的手册检查连接设置。位定义因控制器而异。
+Запись через GSKRM после подтверждения	Writes via GSKRM after confirmation	Schreiben über GSKRM nach Bestätigung	Escritura por GSKRM tras confirmar	Écriture par GSKRM après confirmation	确认后通过 GSKRM 写入
+К списку переменных	Back to variables	Zur Variablenliste	Volver a variables	Retour aux variables	返回变量列表
+Сохраните изменения перед переходом к MCP.	Save changes before opening MCP.	Vor dem Öffnen von MCP Änderungen speichern.	Guarde los cambios antes de abrir MCP.	Enregistrez les modifications avant d’ouvrir MCP.	打开 MCP 前请保存更改。

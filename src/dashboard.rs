@@ -43,8 +43,8 @@ pub enum Section {
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Probe {
-    #[default]
     Parameter,
+    #[default]
     Diagnostic,
     Plc,
     Length,
@@ -276,6 +276,7 @@ impl Studio {
                 return crate::scroll("status-list", 0.);
             }
             Event::Section(section) => {
+                if section != d.section {d.stop();}
                 d.section = section;
                 d.guide = false;
                 return crate::scroll("status-list", 0.);
@@ -488,7 +489,7 @@ mod tests {
         d.accept(0, Event::Failed(0, "late".into()));
         assert!(d.error.is_none() && !d.busy && !d.watch);
         d.index = "780".into();
-        assert_eq!(d.field(), Some(Field::Param(780, 0)));
+        assert_eq!(d.field(), Some(Field::Diagnostic(780, 0)));
         d.probe = Probe::Plc;
         assert_eq!(d.field(), None);
         assert!(Probe::Parameter.field(4, 256).is_none());

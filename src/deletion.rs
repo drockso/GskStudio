@@ -67,6 +67,7 @@ impl Studio {
         self.modal = Dialog::None;
         self.cancelling = false;
         progress::worker(move || {
+            let _turn=crate::device::enter(cfg.address);
             let mut client = match Client::connect(cfg) {
                 Ok(c) => c,
                 Err(e) => return Msg::DeleteDone(None, Err(transfer::error(e))),
@@ -97,7 +98,7 @@ impl Studio {
 }
 
 impl Plan {
-    fn execute(
+    pub(crate) fn execute(
         &self,
         current: &[DirEntry],
         mut delete: impl FnMut(&str) -> gsk::Result<()>,

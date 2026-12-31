@@ -190,6 +190,8 @@ impl Job {
         } = self;
         let ip = config.address;
         let cancel = config.cancelled.clone();
+        let _turn=crate::device::enter(ip);
+        if cancel.load(std::sync::atomic::Ordering::SeqCst){return Err(Error::Cancelled)}
         let mut client = Client::connect(config)?;
         match action {
             Action::Delete => Err(Error::Invalid("Missing deletion plan".into())),

@@ -42,6 +42,7 @@ impl Progress {
 #[derive(Default)]
 pub struct Meter {
     pub state: Progress,
+    shared:Option<Arc<std::sync::Mutex<Progress>>>,
     sender: Option<mpsc::UnboundedSender<Progress>>,
     last: Option<Instant>,
 }
@@ -54,6 +55,9 @@ pub fn worker(run: impl FnOnce() -> Msg + Send + 'static) -> Task<Msg> {
     Task::stream(rx)
 }
 impl Meter {
+    pub fn shared(state:Arc<std::sync::Mutex<Progress>>)->Self{
+        Self{shared:Some(state),..Self::default()}
+    }
     pub fn start(flag: Arc<AtomicBool>) -> (Self, Task<Msg>) {
         let (tx, rx) = mpsc::unbounded();
         (
@@ -72,6 +76,7 @@ impl Meter {
         self.publish()
     }
     fn publish(&mut self) {
+        if let Some(state)=&self.shared && let Ok(mut p)=state.lock(){*p=self.state;}
         if let Some(tx) = &self.sender {
             let _ = tx.unbounded_send(self.state);
         }

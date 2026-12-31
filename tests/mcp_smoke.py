@@ -16,7 +16,7 @@ async def check_sdk(port, auth):
     from mcp import ClientSession
     from mcp.client.streamable_http import streamable_http_client
 
-    url = f"http://127.0.0.1:{port}/mcp"
+    url = f"http://127.0.0.1:{port}/mcp/v1"
     async with httpx.AsyncClient(headers={"Authorization": auth}, trust_env=False) as http:
         async with streamable_http_client(url, http_client=http) as (rx, tx, _):
             async with ClientSession(rx, tx) as client:
@@ -45,6 +45,7 @@ def run(host, tmp, cnc):
             time.sleep(.025)
         auth = "Bearer " + secret.read_text()
 
+        endpoint="/mcp/v1"
         def request(method, params=None, status=200, token=auth, origin=None, verb="POST"):
             client = http.client.HTTPConnection("127.0.0.1", port, timeout=6)
             data = dict(jsonrpc="2.0", method=method, params=params or {})
@@ -54,7 +55,7 @@ def run(host, tmp, cnc):
                        "Accept": "application/json, text/event-stream"}
             if origin:
                 headers["Origin"] = origin
-            client.request(verb, "/mcp", json.dumps(data), headers)
+            client.request(verb, endpoint, json.dumps(data), headers)
             reply = client.getresponse()
             raw = reply.read()
             client.close()
@@ -62,11 +63,11 @@ def run(host, tmp, cnc):
             if status == 200:
                 return json.loads(raw)["result"]
 
-        def call(name, action=None, fail=False, **kw):
+        def call(tool, action=None, fail=False, **kw):
             if action:
                 kw["action"] = action
-            r = request("tools/call", {"name": name, "arguments": kw})
-            assert r["isError"] == fail, (name, action, r)
+            r = request("tools/call", {"name": tool, "arguments": kw})
+            assert r["isError"] == fail, (tool, action, r)
             return json.loads(r["content"][0]["text"])
 
         def wait(flag="busy", expected=False):
@@ -243,7 +244,109 @@ def run(host, tmp, cnc):
         call("settings", "edit", value="980MDi")
         assert call("dialog", "read")["settings_draft"]["model"] == "980MDi"
         call("dialog", "dismiss")
+        endpoint="/mcp"
+        request("ping", status=401, token="wrong")
+        names={tool["name"] for tool in request("tools/list")["tools"]}
+        assert {"cnc_read","upload_plan","confirm","history_list"} <= names
+        assert not {"navigate","dialog","studio_state","editor","dashboard"} & names
+        assert call("capabilities")["api"]==2
+        assert call("parameter_lookup",query="0701")["rows"][0]["number"]=="0701"
+        assert not call("projects","list")["projects"]
+        pid=call("projects","create",name="v2")["projects"][0]["id"]
+        call("project_add",project_id=pid,path=str(path))
+        assert call("file_list",location="pc",project_id=pid)["total"]==1
+        doc=call("file_read",location="pc",path=str(path))
+        ref=dict(document_id=doc["document_id"],revision=doc["revision"])
+        draft=call("gcode_edit",**ref,edits=[dict(**{"from":2,"to":2},text="(EDITED)")])
+        assert draft["revision"]==2
+        call("gcode_edit",**ref,text="stale",fail=True)
+        assert call("gcode_search",document_id=doc["document_id"],query="edited")["lines"]
+        saved=tmp/"O0078.CNC"
+        ref["revision"]=2
+        call("gcode_save_local",**ref,path=str(saved))
+        assert b"EDITED" in saved.read_bytes()
+        def job(start,expect="completed"):
+            for _ in range(160):
+                state=call("job_status",job_id=start["job_id"])
+                if state["state"] not in ("running","cancelling"):
+                    assert state["state"]==expect,state
+                    return state.get("result")
+                time.sleep(.025)
+            raise AssertionError(state)
+        def confirm(plan,expect="completed"):
+            return job(call("confirm",token=plan["token"]),expect)
+        call("upload_plan",paths=[str(system)],fail=True)
+        plan=call("upload_plan",paths=[str(saved)])
+        permission.unlink()
+        for _ in range(120):
+            if not call("capabilities")["permissions"]["files"]:
+                break
+            time.sleep(.025)
+        permission.touch()
+        for _ in range(120):
+            if call("capabilities")["permissions"]["files"]:
+                break
+            time.sleep(.025)
+        call("confirm",token=plan["token"],fail=True)
+        plan=call("upload_plan",paths=[str(saved)])
+        saved.write_bytes(b"O0078\n(NEW)\nM30")
+        confirm(plan,"failed")
+        plan=call("upload_plan",paths=[str(saved)])
+        confirm(plan)
+        call("confirm",token=plan["token"],fail=True)
+        target="/user/NCPROG/O0078.CNC"
+        assert cnc.files[target]==saved.read_bytes()
+        assert call("file_list",location="cnc",query="0078")["total"]==1
+        job(call("file_compare",local=str(saved),remote=target))
+        job(call("download",remote=target,local=str(tmp/"copy-v2.CNC")))
+        assert (tmp/"copy-v2.CNC").read_bytes()==saved.read_bytes()
+        job(call("download",remote=target,local=str(tmp/"copy-v2.CNC")),"failed")
+        remote=call("file_read",location="cnc",path=target)
+        remote=call("gcode_edit",document_id=remote["document_id"],revision=1,text="O0078\n(V2)\nM30")
+        upload=dict(document_id=remote["document_id"],revision=remote["revision"],overwrite=True,expected_hash=remote["source_hash"])
+        stale=call("upload_plan",**upload)
+        cnc.files[target]=b"O0078\n(OTHER)\nM30"
+        confirm(stale,"failed")
+        assert b"OTHER" in cnc.files[target]
+        cnc.files[target]=saved.read_bytes()
+        verified=confirm(call("upload_plan",**upload))
+        assert verified["revision"]==3
+        assert b"(V2)" in cnc.files[target]
+        reread=call("gcode_read",document_id=remote["document_id"])
+        assert not reread["dirty"] and reread["source_hash"]==verified["source_hash"]
+        call("gcode_close",document_id=remote["document_id"],revision=3)
+        confirm(call("files_delete_plan",remote_paths=[target]))
+        assert target not in cnc.files
+        assert call("history_list",kind="transfer",source="mcp",file="0078")["total"]>0
+        with RM() as rm:
+            th=threading.Thread(target=rm.serve_forever,daemon=True)
+            th.start()
+            try:
+                macros=job(call("cnc_read",kind="macro",protocol="gskrm",**{"from":500,"to":500}))
+                assert macros["values"][0]["number"]==500 and macros["values"][0]["value"]==2.5
+                param=dict(kind="parameter",number=777,axis=2)
+                assert call("cnc_read",**param)["bits_7_to_0"]=="00000111"
+                assert call("cnc_read",kind="pitch",index=2)["current"]==42
+                offsets=call("cnc_read",kind="tool_offset",number=3)
+                assert "radius_wear" in offsets
+                call("change_plan",**param,bit=3,value="1",fail=True)
+                (tmp/"allow-data").touch()
+                for _ in range(120):
+                    if call("capabilities")["permissions"]["data"]:
+                        break
+                    time.sleep(.025)
+                change=call("change_plan",**param,bit=3,value="1")
+                confirm(change)
+                assert rm.param==15
+                call("confirm",token=change["token"],fail=True)
+                assert call("history_list",kind="change",source="mcp",number=777)["total"]>0
+            finally:
+                rm.shutdown()
+                th.join()
+        call("projects","unlink",project_id=pid,path=str(path))
+        assert path.exists() and not call("file_list",location="pc",project_id=pid)["total"]
         assert not cnc.errors
+        print("MCP v2 OK:",len(names),"tools, job tracking, revisions, stale sources, permission epochs, audit")
         print("MCP OK:",len(tools),"tools, authenticated HTTP, editor, projects, single and batch upload, readback and download")
     finally:
         (tmp / "done").touch()

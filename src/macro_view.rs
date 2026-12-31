@@ -93,7 +93,7 @@ impl Studio {
         }
         let status = row![
             icon("shield", 16., GREEN),
-            bold(tr("Только чтение"), 12., GREEN),
+            bold(tr("Запись через GSKRM после подтверждения"), 12., GREEN),
             txt(format!("{}:{port}", self.lib.net[0]), 13., SUB).font(rows::MONO),
             space::horizontal()
         ]
@@ -113,15 +113,7 @@ impl Studio {
             ));
         }
         if p.guide {
-            let guide=column![
-                bold(tr("Параметры состояния · 980MDi-H"),15.,INK),
-                txt(tr("На остановленном станке сверьте подсказку бита на экране. Если назначение отличается, ничего не меняйте."),14.,INK),
-                bold("GSKRM   ·   TCP 6000",13.,VIOLET),
-                txt(tr("0780 · BIT4 (GLINK) — удалённый мониторинг. Пятый справа."),14.,INK),
-                bold("Modbus TCP   ·   TCP 502",13.,VIOLET),
-                txt(tr("0701 · BIT3 (MODBUS) — связь Modbus. Четвёртый справа."),14.,INK),
-                txt(tr("Для выбранного протокола установите только его бит в 1. Остальные биты сохраните. Используйте доверенную сеть."),14.,INK)
-            ].spacing(9);
+            let guide = workspace_view::connection_help(self.lib.model);
             content = content.push(
                 container(guide)
                     .width(Fill)
@@ -156,7 +148,7 @@ impl Studio {
                     .spacing(15)
                     .align_y(Center),
                 );
-                let mut table = Column::new().spacing(1).width(310);
+                let mut table = Column::new().spacing(1).width(464);
                 table = table
                     .push(
                         row![txt("#", 13., SUB).width(82), txt(tr("Значение"), 13., SUB)]
@@ -172,11 +164,27 @@ impl Studio {
                         Ok(None) => (tr("Пусто").to_string(), MUTED),
                         Err(e) => (e.clone(), AMBER),
                     };
-                    let cells = row![
+                    let mut cells = row![
                         bold(format!("#{id}"), 14., VIOLET).width(82),
                         txt(value, 15., c).font(rows::MONO).width(Fill)
                     ]
                     .align_y(Center);
+                    if matches!(id,100..=199|500..=999) && !p.busy && v.is_ok() {
+                        use gskrm::data::Kind::*;
+                        for (title, k) in [
+                            (tr("Изменить"), SetMacroValue),
+                            (tr("Очистить"), SetMacroEmpty),
+                        ] {
+                            if k == SetMacroEmpty && matches!(v, Ok(None)) {
+                                continue;
+                            }
+                            cells = cells.push(workspace_view::chip(
+                                title,
+                                false,
+                                Msg::Workspace(Route::Setup(k, Some(id))),
+                            ));
+                        }
+                    }
                     table = table.push(container(cells).padding([6, 10]).width(Fill).style(
                         move |_| {
                             panel(

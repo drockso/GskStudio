@@ -26,6 +26,9 @@ mod rows;
 mod transfer;
 use progress::{Meter, Phase, Progress};
 mod view;
+mod workspace;
+mod device;
+use workspace::Route;
 
 mod machine;
 mod deletion;
@@ -186,6 +189,7 @@ impl Dialog {
 }
 #[derive(Clone, Debug)]
 enum Msg {
+    Workspace(Route),
     Mcp(mcp::Event),
     MachineDir(MachineDir),
     ProgramMenu(usize,iced::Point),
@@ -326,6 +330,7 @@ struct Item {
 }
 #[derive(Default)]
 struct Studio {
+    workspace: workspace::State,
     headless: bool,
     mcp: mcp::Panel,
     editor: editor::Workspace,
@@ -537,17 +542,13 @@ impl Studio {
     }
     fn title(&self) -> &str {
         match self.page {
-            Page::All => tr("Все файлы"),
-            Page::Stars => tr("Избранное"),
+            Page::All | Page::Stars => tr("Файлы"),
             Page::Folder(i) => self.label(i),
-            Page::Data => tr("Параметры ЧПУ"),
-            Page::Status => tr("Статус ЧПУ"),
-            Page::Panel => tr("Панель ЧПУ"),
+            Page::Data | Page::Macros | Page::Changes => tr("Наладка"),
+            Page::Status | Page::Panel => tr("Мониторинг"),
             Page::Mcp => tr("MCP Сервер"),
-            Page::Changes => tr("Изменение параметров"),
-            Page::Macros => tr("Макропеременные"),
-            Page::Machine => tr("Файлы на станке"),
-            Page::History => tr("Журнал операций"),
+            Page::Machine => tr("Файлы"),
+            Page::History => tr("Журнал"),
         }
     }
     fn rebuild(&mut self) {
@@ -559,7 +560,7 @@ impl Studio {
                 return;
             }
             let favorite = self.lib.stars.contains(path);
-            if self.page == Page::Stars && !favorite {
+            if (self.page == Page::Stars || self.workspace.favorites) && !favorite {
                 return;
             }
             let name = basename(path);
@@ -729,10 +730,17 @@ impl Studio {
             self.notice = e
         }
         if self.page==Page::Changes {self.changes.invalidate();}
-        if page==Page::Changes && !self.headless {self.changes.refresh(true);}
+        if page==Page::History && !self.headless {self.changes.refresh(true);}
+        self.remember_files();
+        if !self.headless && self.page==Page::Macros && page!=Page::Macros && self.macros.busy {self.macros.invalidate();}
+        self.workspace.remember(self.page,&self.query,self.filter);
+        if matches!(page,Page::All|Page::Folder(_)) {self.workspace.pc=page;}
         self.page = page;
         self.query.clear();
         self.filter = Filter::All;
+        if !self.headless && self.page != Page::Stars {
+            self.workspace.restore(page,&mut self.query,&mut self.filter);
+        }
         if let Page::Folder(id) = page {
             self.expanded.extend(self.lib.ancestors(id))
         }
@@ -740,7 +748,7 @@ impl Studio {
             self.sort = Sort::Name;
             self.desc = false
         }
-        self.reset_rows()
+        self.restore_files()
     }
     fn reveal_selected(&self) -> Task<Msg> {
         let row = self.picked.unwrap_or(0) as f32 * rows::HEIGHT;
@@ -772,6 +780,8 @@ impl Studio {
         }
         self.modal = Dialog::None;
         self.page = Page::All;
+        self.workspace.pc=Page::All;
+        self.workspace.favorites=false;
         self.query.clear();
         self.filter = Filter::All;
         self.rebuild();
@@ -798,6 +808,8 @@ impl Studio {
             Dialog::New(0) => self.with_ladder = false,
             Dialog::Rename(id) => self.draft = self.label(id).to_owned(),
             Dialog::Settings => {
+                self.workspace.interface=false;
+                self.workspace.connection_help=false;
                 self.model = self.lib.model;
                 self.net = self.lib.net.clone();
                 self.language = Language::active()
@@ -845,8 +857,8 @@ impl Studio {
                     let reset = self.lib.model.profile() != self.model.profile()
                         || self.lib.net[..2] != net[..2];
                     self.changes.reset_connection();
-                    self.nc.guide_query.clear();
-                    self.nc.guide_page = 0;
+                    self.workspace.tool=None;
+                    self.workspace.cnc_selection=Default::default();
                     self.macros.invalidate();
                     self.dashboard.reset();
                     self.cnc_panel.reset();
@@ -965,7 +977,7 @@ impl Studio {
                     Page::Folder(parent)
                 });
             }
-            Dialog::ClearLog => self.lib.history.clear(),
+            Dialog::ClearLog => if let Err(e)=self.clear_operations(){return self.fail(tr("Ошибка журнала"),e.to_string())},
             _ => return Task::none(),
         }
         self.save();
@@ -1168,6 +1180,7 @@ impl Studio {
         self.lib.history.insert(
             0,
             Record {
+                mcp:self.headless, transfer:matches!(action,Action::Send|Action::Receive|Action::Delete),
                 date: library::now(),
                 target: format!(
                     "{} · {}:{}",
@@ -1178,7 +1191,7 @@ impl Studio {
                 ok,
             },
         );
-        self.lib.history.truncate(150);
+        self.operation_logged();
         self.save();
         if show {
             self.modal = Dialog::Result(ok, title, detail)
@@ -1189,7 +1202,7 @@ impl Studio {
     fn update(&mut self, msg: Msg) -> Task<Msg> {
         if let Msg::Mcp(e) = msg { return self.mcp_event(e); }
         if let Msg::Changes(e) = msg {return self.change_event(e);}
-        if matches!(msg,Msg::Poll) && self.page==Page::Changes && !self.headless { self.changes.refresh(false); }
+        if matches!(msg,Msg::Poll) && self.page==Page::History && !self.headless { self.changes.refresh(false); }
         let task = self.dispatch(msg);
         if (self.cnc_panel.busy || self.cnc_panel.watch)
             && (self.page!=Page::Panel || self.editor.active || self.modal!=Dialog::None || self.busy.is_some()) {
@@ -1209,6 +1222,8 @@ impl Studio {
         use editor::Event as Ed;
         let free = self.busy.is_none() && self.modal == Dialog::None;
         match msg {
+            Msg::Workspace(r) if free || self.modal==Dialog::Settings || matches!(r,Route::ToolDone(_)) => return self.route(r),
+            Msg::Workspace(_) => return Task::none(),
             Msg::DismissMenu => {
                 if matches!(self.modal,Dialog::File(_)|Dialog::ProgramMenu(_)){self.modal=Dialog::None;}
                 return Task::none();
@@ -1363,6 +1378,7 @@ impl Studio {
                 self.lib.history.insert(
                     0,
                     Record {
+                        mcp:self.headless, transfer:true,
                         date: library::now(),
                         target: format!(
                             "{} · {}:{}",
@@ -1373,7 +1389,7 @@ impl Studio {
                         ok: true,
                     },
                 );
-                self.lib.history.truncate(150);
+                self.operation_logged();
                 return Task::none();
             }
             Msg::BatchEnd(res) => {
@@ -1528,7 +1544,7 @@ impl Studio {
                     self.lib.stars.remove(&item.path);
                 }
                 self.save();
-                if self.page == Page::Stars {
+                if self.page == Page::Stars || self.workspace.favorites {
                     self.rebuild();
                     return self.pick(i.min(self.items.len().saturating_sub(1)));
                 }
@@ -1562,7 +1578,11 @@ impl Studio {
                 if self.page == Page::Status {
                     return self.dashboard_event(dashboard::Event::Read);
                 }
-                if self.page == Page::Changes {return self.change_event(changes::Event::Refresh);}
+                if self.page==Page::History {self.changes.refresh(true);return Task::none()}
+                if self.page==Page::Changes {
+                    if self.changes.review.is_some(){return Task::none()}
+                    return if self.changes.kind.column().is_some(){self.route(Route::ReadTool)}else{self.change_event(changes::Event::Read)}
+                }
                 if self.page == Page::Macros {return self.macro_event(macros::Event::Read);}
                 if self.page == Page::Data {
                     return self.nc_event(nc::Event::Capture);
