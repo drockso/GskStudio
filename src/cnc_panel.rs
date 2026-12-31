@@ -14,7 +14,6 @@ pub enum Event {
     Read,
     Watch,
     Stop,
-    Fast(bool),
     Raw(bool),
     Guide,
     Standard(bool),
@@ -154,7 +153,6 @@ pub struct Panel {
     pub guide: bool,
     pub error: Option<String>,
     pub changes: VecDeque<(String, String, bool)>,
-    pub fast: Arc<AtomicBool>,
     generation: u64,
     stop: Arc<AtomicBool>,
 }
@@ -239,7 +237,7 @@ impl Studio {
                 }
                 return Task::none();
             }
-            _ if self.page != Page::Panel
+            _ if self.lib.model != Model::Mdi || self.page != Page::Panel
                 || self.editor.active
                 || self.modal != Dialog::None
                 || self.busy.is_some() =>
@@ -260,10 +258,10 @@ impl Studio {
             }
             Event::Standard(v) => {
                 p.standard = v;
-                return Task::none();
-            }
-            Event::Fast(v) => {
-                p.fast.store(v, Ordering::Relaxed);
+                if self.lib.panel_standard != v {
+                    self.lib.panel_standard = v;
+                    self.save();
+                }
                 return Task::none();
             }
             Event::Read | Event::Watch if p.busy || p.watch => return Task::none(),
@@ -284,15 +282,15 @@ impl Studio {
                 return Task::none();
             }
         };
+        let retry = !self.headless && matches!(event, Event::Read) && p.error.is_some();
         p.stop();
         p.stop = Arc::default();
         p.error = None;
         p.busy = true;
-        p.watch = matches!(event, Event::Watch);
+        p.watch = retry || matches!(event, Event::Watch);
         let id = p.generation;
         let watch = p.watch;
         let stop = p.stop.clone();
-        let fast = p.fast.clone();
         let (tx, rx) = iced::futures::channel::mpsc::unbounded();
         crate::i18n::spawn_localized(move || {
             let cancelled = || stop.load(Ordering::Relaxed) || tx.is_closed();
@@ -327,7 +325,7 @@ impl Studio {
                     if !watch {
                         break;
                     }
-                    let wait = dashboard::poll_delay(begin.elapsed(), fast.load(Ordering::Relaxed));
+                    let wait = dashboard::poll_delay(begin.elapsed());
                     let until = Instant::now() + wait;
                     while !cancelled() && Instant::now() < until {
                         std::thread::sleep(
@@ -383,6 +381,47 @@ mod tests {
         app.cnc_panel.accept(0, Arc::new(s));
         assert_eq!(app.cnc_panel.changes[0].1, "X22.5");
     }
+    #[test]
+    fn panel_is_mdi_only_and_restores_layout() {
+        let mut app = Studio::default();
+        app.lib.net = ["invalid".into(), "3333".into(), "0".into()];
+        app.read_only = true;
+        for model in Model::ALL.into_iter().filter(|m| *m != Model::Mdi) {
+            app.lib.model = model;
+            let _ = app.update(Msg::Page(Page::Panel));
+            assert_ne!(app.page, Page::Panel);
+            assert!(!app.cnc_panel.watch);
+        }
+        app.lib.model = Model::Mdi;
+        let _ = app.update(Msg::Page(Page::Panel));
+        assert_eq!(app.cnc_panel.layout(), "980MDi-H");
+        for standard in [true, false] {
+            let _ = app.update(Msg::Panel(Event::Standard(standard)));
+            let json = serde_json::to_string(&app.lib).unwrap();
+            app.lib = serde_json::from_str(&json).unwrap();
+            let _ = app.update(Msg::Page(Page::All));
+            app.cnc_panel.reset();
+            let _ = app.update(Msg::Page(Page::Panel));
+            assert_eq!(app.cnc_panel.standard, standard);
+        }
+    }
+    #[test]
+    fn switching_monitor_tabs_transfers_watch() {
+        let mut app = Studio::default();
+        app.lib.model = Model::Mdi;
+        app.lib.net = ["127.0.0.1".into(), "3333".into(), "0".into()];
+        let _ = app.update(Msg::Page(Page::Panel));
+        assert!(app.cnc_panel.watch && app.cnc_panel.busy);
+        let cancel = app.cnc_panel.stop.clone();
+        let _ = app.update(Msg::Page(Page::Status));
+        assert!(cancel.load(Ordering::Relaxed) && !app.cnc_panel.watch);
+        assert!(app.dashboard.watch && app.dashboard.busy);
+        let _ = app.update(Msg::Page(Page::Panel));
+        assert!(app.cnc_panel.watch && !app.dashboard.watch);
+        let _ = app.update(Msg::Page(Page::All));
+        assert!(!app.cnc_panel.watch && !app.dashboard.watch);
+    }
+
     #[test]
     fn leaving_stops_and_rejects_late_replies() {
         let mut app = Studio {

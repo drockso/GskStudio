@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Side {
+    Navigation,
     Projects,
     Preview,
     Outline,
@@ -20,6 +21,7 @@ pub enum Side {
 #[derive(Clone, Copy, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Panels {
+    navigation: Option<f32>,
     left: Option<f32>,
     right: Option<f32>,
     outline: Option<f32>,
@@ -86,10 +88,27 @@ impl Panels {
     pub fn outline_width(&self, w: f32) -> f32 {
         Self::limit_outline(w, self.outline.unwrap_or(222.))
     }
-    fn change(&mut self, w: f32, side: Side, desired: Option<f32>) {
+    pub fn navigation_height(&self, h: f32) -> f32 {
+        let default = if h < 740. {
+            354.
+        } else if h < 810. {
+            394.
+        } else {
+            434.
+        };
+        // Reserve room for branding, project header, tree and footer.
+        self.navigation
+            .unwrap_or(default)
+            .clamp(84., (h - 290.).max(84.))
+    }
+    fn change(&mut self, extent: f32, side: Side, desired: Option<f32>) {
+        let w = extent;
         let (left, right) = self.widths(w);
         let max = w - MARGINS - TABLE_MIN;
         match side {
+            Side::Navigation => {
+                self.navigation = desired.map(|v| v.round().clamp(84., (extent - 290.).max(84.)))
+            }
             Side::Outline => self.outline = desired.map(|width| Self::limit_outline(w, width)),
             Side::Projects => {
                 self.left = desired.map(|n| {
@@ -116,13 +135,25 @@ impl Studio {
         self.width - self.sidebar_width() - self.inspector_width() - MARGINS
     }
     pub fn resize_panel(&mut self, side: Side, width: Option<f32>, commit: bool) {
-        self.panels.change(self.width, side, width);
-        if !self.headless && commit && let Err(e) = self.panels.save() {
+        self.panels.change(
+            if side == Side::Navigation {
+                self.height
+            } else {
+                self.width
+            },
+            side,
+            width,
+        );
+        if !self.headless
+            && commit
+            && let Err(e) = self.panels.save()
+        {
             self.notice = crate::i18n::render("Не удалось сохранить ширину панелей. {e}", &[&e])
         }
     }
     pub fn divider(&self, side: Side) -> El<'static> {
         let width = match side {
+            Side::Navigation => self.panels.navigation_height(self.height),
             Side::Projects => self.sidebar_width(),
             Side::Preview => self.inspector_width(),
             Side::Outline => self.panels.outline_width(self.width),
@@ -150,10 +181,14 @@ impl Widget<Msg, Theme, Renderer> for Divider {
         tree::State::new(State::default())
     }
     fn size(&self) -> Size<Length> {
-        Size::new(Length::Fixed(GUTTER), Fill)
+        if self.side == Side::Navigation {
+            Size::new(Fill, Length::Fixed(GUTTER))
+        } else {
+            Size::new(Length::Fixed(GUTTER), Fill)
+        }
     }
     fn layout(&mut self, _: &mut Tree, _: &Renderer, limits: &layout::Limits) -> layout::Node {
-        layout::Node::new(Size::new(GUTTER, limits.max().height))
+        layout::Node::new(limits.resolve(self.size().width, self.size().height, Size::ZERO))
     }
     fn update(
         &mut self,
@@ -181,21 +216,32 @@ impl Widget<Msg, Theme, Renderer> for Divider {
                 {
                     shell.publish(Msg::PanelWidth(self.side, None, true));
                 } else if let Some(p) = cursor.position() {
-                    state.start = Some((p.x, self.width));
+                    state.start = Some((
+                        if self.side == Side::Navigation {
+                            p.y
+                        } else {
+                            p.x
+                        },
+                        self.width,
+                    ));
                     state.last_press = Some(Instant::now());
                 }
             }
             Event::Mouse(mouse::Event::CursorMoved { position }) if state.start.is_some() => {
                 // Absolute pointer movement remains accurate beyond the narrow handle.
-                let (x, width) = state.start.unwrap();
-                let dx = position.x - x;
-                if dx.abs() > 2. {
+                let (origin, width) = state.start.unwrap();
+                let delta = if self.side == Side::Navigation {
+                    position.y
+                } else {
+                    position.x
+                } - origin;
+                if delta.abs() > 2. {
                     state.last_press = None
                 }
-                let next = if self.side == Side::Projects {
-                    width + dx
+                let next = if matches!(self.side, Side::Projects | Side::Navigation) {
+                    width + delta
                 } else {
-                    width - dx
+                    width - delta
                 };
                 state.moved = Some(next);
                 shell.publish(Msg::PanelWidth(self.side, Some(next), false));
@@ -223,7 +269,11 @@ impl Widget<Msg, Theme, Renderer> for Divider {
         _: &Renderer,
     ) -> mouse::Interaction {
         if cursor.is_over(layout.bounds()) || tree.state.downcast_ref::<State>().start.is_some() {
-            mouse::Interaction::ResizingHorizontally
+            if self.side == Side::Navigation {
+                mouse::Interaction::ResizingVertically
+            } else {
+                mouse::Interaction::ResizingHorizontally
+            }
         } else {
             mouse::Interaction::None
         }
@@ -256,6 +306,27 @@ impl Widget<Msg, Theme, Renderer> for Divider {
                 ink,
             );
         };
+        if self.side == Side::Navigation {
+            bar(
+                b.width,
+                1.,
+                if active {
+                    color!(0x938aff)
+                } else {
+                    color!(0x374360)
+                },
+            );
+            bar(
+                if active { 52. } else { 36. },
+                4.,
+                if active {
+                    color!(0xb3aaff)
+                } else {
+                    color!(0x7886aa)
+                },
+            );
+            return;
+        }
         if active {
             bar(2., b.height - 20., color!(0xd3cfff))
         }
@@ -305,6 +376,18 @@ mod tests {
         assert_eq!(saved.outline_width(1440.), 220.);
         saved.change(1440., Side::Outline, None);
         assert_eq!(saved.outline_width(1440.), 222.);
+    }
+    #[test]
+    fn navigation_split() {
+        let mut p: Panels = serde_json::from_str("{}").unwrap();
+        p.change(900., Side::Navigation, Some(580.));
+        let mut p: Panels = serde_json::from_slice(&serde_json::to_vec(&p).unwrap()).unwrap();
+        assert_eq!(p.navigation_height(660.), 370.);
+        assert_eq!(p.navigation_height(900.), 580.);
+        p.change(900., Side::Navigation, Some(-10.));
+        assert_eq!(p.navigation_height(900.), 84.);
+        p.change(900., Side::Navigation, None);
+        assert_eq!(p.navigation_height(900.), 434.);
     }
     #[test]
     fn sizing() {

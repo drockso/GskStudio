@@ -1,10 +1,23 @@
 use super::*;
 use crate::{
-    changes::{Event as E, Origin, Status},
+    changes::{Event as E, Origin, Scope, Status},
     gskrm::data::Kind,
 };
 use Msg::Changes as edit;
-use iced::widget::column;
+use iced::widget::{column, pick_list};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct AxisSlot(u8, Option<char>);
+
+impl std::fmt::Display for AxisSlot {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0)?;
+        if let Some(name) = self.1 {
+            write!(f, "   ·   {} {name}", tr("Ось"))?;
+        }
+        Ok(())
+    }
+}
 
 fn label(kind: Kind) -> &'static str {
     use Kind::*;
@@ -50,18 +63,144 @@ fn input<'a>(title: &'static str, hint: &str, v: &'a str, msg: fn(String) -> E) 
     .width(Fill)
 }
 impl Studio {
+    fn parameter_picker(&self) -> El<'_> {
+        let p = &self.changes;
+        let model = self.lib.model;
+        let selected = p.index.trim().trim_start_matches('#').parse::<u16>().ok();
+        let toggle = button(
+            row![
+                icon(
+                    if p.parameters_hidden { "right" } else { "down" },
+                    15.,
+                    VIOLET
+                ),
+                bold(tr("Справочник параметров"), 12., INK),
+                txt(model.name(), 12., SUB)
+            ]
+            .spacing(6)
+            .align_y(Center),
+        )
+        .padding([6, 4])
+        .style(btn(Color::TRANSPARENT, TINT, Color::TRANSPARENT, INK, 6.))
+        .on_press(edit(E::ToggleParameters));
+
+        if p.parameters_hidden {
+            let mut summary = column![toggle].spacing(4);
+            if let Some(number) = selected
+                && let Some(n) =
+                    crate::nc::guide_notes(model).find(|n| {
+                        n.number.parse::<u16>() == Ok(number)
+                            && (n.bit.is_none() || n.bit == p.bit.parse().ok().or(p.hint_bit))
+                    })
+            {
+                summary = summary.push(txt(n.text, 13., SUB));
+            }
+            return summary.into();
+        }
+
+        let found = p.parameters(model);
+        let mut header = row![
+            toggle,
+            field(
+                tr("Номер, код или описание"),
+                &p.parameter_query,
+                |q| edit(E::ParameterQuery(q))
+            )
+            .size(13)
+            .padding(7)
+            .width(Fill),
+        ]
+        .spacing(6)
+        .align_y(Center);
+        if !p.parameter_query.is_empty() {
+            header = header.push(small(
+                "x",
+                tr("Очистить"),
+                edit(E::ParameterQuery(String::new())),
+                false,
+            ));
+        }
+        header = header.push(badge(found.len().to_string(), VIOLET, TINT));
+
+        let mut items = Column::new()
+            .spacing(2)
+            .width(Fill)
+            .padding(iced::Padding::default().right(8));
+        if found.is_empty() {
+            items = items.push(container(txt(tr("Нет совпадений"), 13., SUB)).padding(10));
+        }
+        for (i, n) in found.into_iter().enumerate() {
+            let active = selected.is_some() && selected == n.number.parse::<u16>().ok()
+                && (n.bit.is_none() || n.bit == p.bit.parse().ok().or(p.hint_bit));
+            let id = n.bit.map_or_else(|| n.number.to_owned(), |b| format!("{}.{}", n.number, b));
+            let mut details = column![].spacing(2).width(Fill);
+            if n.code != "-" {
+                details = details.push(bold(n.code, 12., SUB));
+            }
+            details = details.push(txt(n.text, 13., INK).width(Fill));
+            let mut cells = row![bold(id, 13., VIOLET).font(rows::MONO).width(56), details]
+                .align_y(Center).spacing(8);
+            if !n.scope.is_empty() {
+                cells = cells.push(badge(n.scope_label(), VIOLET, TINT));
+            }
+            items = items.push(
+                button(cells)
+                .width(Fill)
+                .padding([7, 9])
+                .style(btn(
+                    if active {
+                        TINT
+                    } else if i % 2 == 0 {
+                        SOFT
+                    } else {
+                        WHITE
+                    },
+                    TINT,
+                    if active { LILAC } else { Color::TRANSPARENT },
+                    INK,
+                    7.,
+                ))
+                .on_press_maybe((!active).then_some(edit(E::PickParameter(n.number, n.bit)))),
+            );
+        }
+        container(
+            column![
+                header,
+                line(LINE_COLOR),
+                list(items)
+                    .id("change-parameters")
+                    .height((self.height * 0.21).clamp(124., 236.))
+            ]
+            .spacing(6),
+        )
+        .width(Fill)
+        .padding(8)
+        .style(|_| panel(WHITE, 10., EDGE))
+        .into()
+    }
+
     pub(super) fn changes_view(&self) -> El<'_> {
         let p = &self.changes;
         let k = p.kind;
         let mut choices = Column::new().spacing(3);
+        let scope = p.scope();
+        let manual = scope == Scope::Manual;
+        let parameter = if k.parameter() {
+            Kind::SetParamValue
+        } else {
+            k
+        };
         for kind in Kind::ALL {
+            if kind == Kind::SetParamBitValue {
+                continue;
+            }
             if matches!(
                 kind,
                 Kind::SetParamValue | Kind::SetToolOffsetL | Kind::SetWormOffset
             ) {
                 choices = choices.push(line(LINE_COLOR));
             }
-            let active = kind == k;
+            let active = kind == parameter;
             let color = if active { VIOLET } else { INK };
             let glyph = if kind.variable() {
                 "macro"
@@ -77,7 +216,7 @@ impl Studio {
                     row![
                         icon(glyph, 16., if active { VIOLET } else { SUB }),
                         txt(label(kind), 13., color)
-                            .font(if active { SEMI } else { MID })
+                            .font(menu_font(active))
                             .width(Fill)
                     ]
                     .align_y(Center)
@@ -101,8 +240,20 @@ impl Studio {
             .style(card);
         let mut form = column![
             row![
-                bold(label(k), 17., INK).width(Fill),
-                badge(format!("{k:?}"), VIOLET, TINT)
+                bold(label(parameter), 17., INK).width(Fill),
+                badge(
+                    if !k.parameter() {
+                        format!("{k:?}")
+                    } else if manual && !p.manual_mode {
+                        tr("Выберите тип параметра").into()
+                    } else if k == Kind::SetParamBitValue {
+                        tr("Битовый").into()
+                    } else {
+                        tr("Числовой").into()
+                    },
+                    VIOLET,
+                    TINT
+                )
             ]
             .align_y(Center)
             .spacing(8),
@@ -182,8 +333,38 @@ impl Studio {
             let mut fields = row![input("Номер", "", &p.index, E::Index)]
                 .align_y(iced::Bottom)
                 .spacing(10);
-            if k.parameter() {
-                fields = fields.push(input("Ось / шпиндель", "", &p.axis, E::Axis));
+            if k.parameter() && scope.indexed() && !p.index.trim().is_empty() {
+                let slots: Vec<_> = p
+                    .axis_names
+                    .iter()
+                    .enumerate()
+                    .map(|(i, name)| {
+                        AxisSlot(i as u8, if scope == Scope::Spindle { None } else { *name })
+                    })
+                    .collect();
+                let selected = slots.get(p.axis as usize).copied();
+                fields = fields.push(
+                    column![
+                        txt(
+                            match scope {
+                                Scope::Axis => tr("Ось"),
+                                Scope::Spindle => tr("Шпиндель"),
+                                _ => tr("Ось / шпиндель"),
+                            },
+                            12.,
+                            SUB
+                        ),
+                        pick_list(slots, selected, |slot| edit(E::Axis(slot.0)))
+                            .style(pick_style)
+                            .menu_style(pick_menu)
+                            .font(ui_font())
+                            .text_size(14)
+                            .padding(9)
+                            .width(Fill)
+                    ]
+                    .spacing(5)
+                    .width(Fill),
+                );
             }
 
             form = form.push(
@@ -192,25 +373,49 @@ impl Studio {
                         .on_press_maybe(p.read_target().is_ok().then_some(edit(E::Read))),
                 ),
             );
-            let hint = if k.variable() {
-                "#100–199   /   #500–999"
-            } else if k.parameter() {
-                tr("Ось или шпиндель 0–5. Для общего параметра укажите 0.")
-            } else if k.column().is_some() {
-                "H / D   ·   FLOAT32"
-            } else {
-                tr("Значение без пересчёта единиц")
-            };
-            form = form.push(txt(hint, 12., SUB));
-            if k.parameter()
-                && let Ok(n) = p.index.parse::<u16>()
-                && let Some(line) = include_str!("980mdi.tsv").lines().find(|line| {
-                    line.split('\t').next().and_then(|v| v.parse::<u16>().ok()) == Some(n)
-                })
-            {
-                if let Some(note) = line.split('\t').nth(3 + Language::active() as usize) {
-                    form = form.push(txt(note, 12., SUB));
+            if k.parameter() {
+                if !p.index.trim().is_empty() {
+                    let mut options = row![
+                        tab(tr("Авто"), !p.manual_mode, E::ParameterMode(None)),
+                        tab(
+                            tr("Числовой"),
+                            p.manual_mode && k == Kind::SetParamValue,
+                            E::ParameterMode(Some(Kind::SetParamValue))
+                        ),
+                        tab(
+                            tr("Битовый"),
+                            p.manual_mode && k == Kind::SetParamBitValue,
+                            E::ParameterMode(Some(Kind::SetParamBitValue))
+                        )
+                    ]
+                    .align_y(Center)
+                    .spacing(5);
+                    if manual || scope == Scope::Axis {
+                        options = options.push(space::horizontal()).push(small(
+                            "axes",
+                            tr("Имена осей"),
+                            edit(E::LoadAxes),
+                            false,
+                        ));
+                    }
+                    if scope == Scope::Channel {
+                        options = options.push(badge(format!("{} 0", tr("Канал")), VIOLET, TINT));
+                    }
+                    form = form.push(options);
+                    if manual {
+                        form = form.push(txt(tr("Общий параметр — 0. Для шпинделя используйте номер без учёта буквы."),12.,SUB));
+                    }
                 }
+                form = form.push(self.parameter_picker());
+            } else {
+                let hint = if k.variable() {
+                    "#100–199   /   #500–999"
+                } else if k.column().is_some() {
+                    "H / D   ·   FLOAT32"
+                } else {
+                    tr("Значение без пересчёта единиц")
+                };
+                form = form.push(txt(hint, 12., SUB));
             }
             let current = p
                 .sample
@@ -230,7 +435,9 @@ impl Studio {
                     .width(Fill),
             );
             let mut next = Row::new().spacing(10).align_y(Center);
-            if k == Kind::SetMacroEmpty {
+            if k.parameter() && manual && !p.manual_mode {
+                next = next.push(txt(tr("Выберите тип параметра"), 13., SUB).width(Fill));
+            } else if k == Kind::SetMacroEmpty {
                 next = next
                     .push(bold(format!("∅  {}", tr("Пусто")), 14., AMBER))
                     .push(space::horizontal());
@@ -242,8 +449,13 @@ impl Studio {
                 let mut bits = Row::new().spacing(5);
                 for b in (0..8).rev() {
                     let active = p.bit == b.to_string();
-                    let color = if active { VIOLET } else { INK };
-                    let val = byte.map_or("—".to_owned(), |v| ((v >> b) & 1).to_string());
+                    let hint = p.hint_bit == Some(b) && p.bit.is_empty();
+                    let color = if active || hint { VIOLET } else { INK };
+                    let val = if active {
+                        p.value.clone()
+                    } else {
+                        byte.map_or("—".to_owned(), |v| ((v >> b) & 1).to_string())
+                    };
                     bits = bits.push(
                         button(
                             column![
@@ -259,7 +471,7 @@ impl Studio {
                         .style(btn(
                             if active { TINT } else { WHITE },
                             SOFT,
-                            if active { VIOLET } else { EDGE },
+                            if active || hint { VIOLET } else { EDGE },
                             color,
                             8.,
                         ))
@@ -278,8 +490,7 @@ impl Studio {
                             13.,
                             SUB,
                         ))
-                        .push(tab("0", p.value == "0", E::Value("0".into())))
-                        .push(tab("1", p.value == "1", E::Value("1".into())))
+                        .push(bold(p.value.as_str(), 16., VIOLET))
                         .push(space::horizontal());
                 }
             } else {

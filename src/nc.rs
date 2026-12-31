@@ -14,7 +14,6 @@ pub const PAGE: usize = 40;
 #[derive(Debug, Clone)]
 pub enum Event {
     Guide(bool),
-    GuideModel(bool),
     GuideQuery(String),
     GuidePage(usize),
     Capture,
@@ -35,7 +34,6 @@ pub enum Event {
 #[derive(Default)]
 pub struct Data {
     pub guide: bool,
-    pub guide_mdi: bool,
     overrides: BTreeMap<String, String>,
     pub guide_query: String,
     pub guide_page: usize,
@@ -706,14 +704,7 @@ impl Studio {
         }
         let result = (|| -> Result<(), String> {
             match event {
-                Event::GuideModel(mdi) => {
-                    d.guide_mdi = mdi;
-                    d.guide_query.clear();
-                    d.guide_page = 0;
-                }
                 Event::Guide(v) => {
-                    d.guide_mdi = d.mdi()
-                        || (!d.current.starts_with(b"PRMV") && self.lib.model == Model::Mdi);
                     d.guide = v;
                     d.guide_page = 0;
                     d.guide_query.clear();
@@ -821,11 +812,28 @@ impl Studio {
 // The supplied 980MDc dictionary describes PRMV 1/4 only. Never index
 // the independent type 6 banks by a panel parameter number.
 pub struct Note {
+    pub scope: &'static str,
     pub address: &'static str,
     pub number: &'static str,
     pub bit: Option<usize>,
     pub code: &'static str,
     pub text: &'static str,
+}
+fn mdc_scope(number: &str) -> &'static str {
+    static SCOPES: std::sync::LazyLock<BTreeMap<u16, &'static str>> = std::sync::LazyLock::new(|| {
+        include_str!("980mdc.map").lines().filter_map(|line| {
+            let mut fields = line.split_whitespace();
+            let id = fields.next()?.parse().ok()?;
+            let scope = match fields.next()? {
+                "1" | "2" => "common",
+                "3" | "4" => "axis",
+                "5" | "6" => "spindle",
+                _ => return None,
+            };
+            Some((id, scope))
+        }).collect()
+    });
+    number.parse::<u16>().ok().and_then(|n| SCOPES.get(&n).copied()).unwrap_or("")
 }
 pub fn notes() -> impl Iterator<Item = Note> {
     let lang = Language::active();
@@ -836,6 +844,7 @@ pub fn notes() -> impl Iterator<Item = Note> {
         let code = f.next().unwrap();
         let text = f.nth(lang as usize).unwrap();
         Note {
+            scope: mdc_scope(number),
             address: "",
             number,
             bit,
@@ -854,6 +863,7 @@ pub fn mdi_notes() -> impl Iterator<Item = Note> {
         let code = f.next().unwrap();
         let text = f.nth(lang as usize).unwrap();
         Note {
+            scope: "",
             number,
             address,
             code,
@@ -862,6 +872,79 @@ pub fn mdi_notes() -> impl Iterator<Item = Note> {
         }
     })
 }
+impl Note {
+    pub fn scope_label(&self) -> &'static str {
+        match self.scope {
+            "common" => tr("Общий"),
+            "axis" => tr("Ось"),
+            "spindle" => tr("Шпиндель"),
+            "channel" => tr("Канал"),
+            "machine" => tr("Станок"),
+            _ => "",
+        }
+    }
+}
+
+// Lathe dictionaries contain panel numbers only. These are never PRMV offsets.
+pub fn guide_notes(model: Model) -> Box<dyn Iterator<Item = Note>> {
+    let source = match model {
+        Model::Mdc => return Box::new(notes()),
+        Model::Mdi => return Box::new(mdi_notes()),
+        Model::Unselected => return Box::new(std::iter::empty()),
+        Model::Tdc => include_str!("980tdc.tsv"),
+        Model::Ttc => include_str!("980ttc.tsv"),
+        Model::T => include_str!("988t.tsv"),
+        Model::Ta => include_str!("988ta.tsv"),
+        Model::Tc => include_str!("988tc.tsv"),
+    };
+    let lang = Language::active();
+    Box::new(source.lines().map(move |line| {
+        let mut f = line.split('\t');
+        Note {
+            address: "",
+            number: f.next().unwrap(),
+            bit: f.next().unwrap().parse().ok(),
+            code: f.next().unwrap(),
+            scope: f.next().unwrap(),
+            text: f.nth(lang as usize).unwrap(),
+        }
+    }))
+}
+
+pub fn guide_search(model: Model, query: &str) -> Vec<Note> {
+    search_notes(model, query, true)
+}
+
+pub fn search_notes(model: Model, query: &str, include_address: bool) -> Vec<Note> {
+    let q = query.trim().trim_start_matches(['№', '#']).trim().to_lowercase();
+    let raw = q.strip_prefix('p').unwrap_or(&q).trim_start();
+    let (digits, bit) = raw.split_once('.').map_or((raw, None), |(n, b)| (n, Some(b)));
+    let number = digits.parse::<u16>().ok();
+    let mut found: Vec<_> = guide_notes(model)
+        .filter(|n| {
+            if let Some(id) = number {
+                let exact = n.number.parse::<u16>() == Ok(id);
+                if let Some(b) = bit {
+                    return exact && (b.is_empty() || b.parse::<usize>().is_ok_and(|v| n.bit == Some(v)));
+                }
+                return exact || n.number.contains(digits);
+            }
+            q.is_empty()
+                || n.code.to_lowercase().contains(&q)
+                || n.text.to_lowercase().contains(&q)
+                || (include_address && n.address.to_lowercase().contains(&q))
+                || n.scope_label().to_lowercase().contains(&q)
+                || n.bit.is_some_and(|b| {
+                    format!("b{b}") == q || format!("{} b{b}", n.number).contains(&q)
+                })
+        })
+        .collect();
+    if let Some(id) = number {
+        found.sort_by_key(|n| n.number.parse::<u16>() != Ok(id));
+    }
+    found
+}
+
 fn mdi_label(n: &Note, estimated: bool) -> String {
     let mark = if estimated { "≈ " } else { "" };
     let code = if n.code == "-" {
@@ -906,6 +989,30 @@ fn description(id: usize, code: String) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn guides_are_model_specific() {
+        for (model, expected) in Model::ALL.into_iter().zip([223, 159, 224, 271, 305, 372, 439]) {
+            let rows = guide_search(model, "");
+            assert_eq!(rows.len(), expected, "{model}");
+            let mut seen = std::collections::BTreeSet::new();
+            for n in rows {
+                let id = n.number.parse::<u16>().unwrap();
+                assert!(seen.insert((id, n.bit)), "{model} {id}");
+                assert!(n.bit.is_none_or(|b| b < 8));
+                if !matches!(model, Model::Mdi | Model::Mdc) {
+                    assert!(!n.scope_label().is_empty() && n.address.is_empty());
+                }
+            }
+        }
+        assert_eq!(guide_search(Model::Tdc, "№1.0")[0].scope, "common");
+        assert_eq!(guide_search(Model::Ttc, "P0001.0")[0].scope, "channel");
+        assert_eq!(guide_search(Model::Ta, "P930.2")[0].code, "MODBUS");
+        assert_eq!(guide_search(Model::Ta, "0930 b2")[0].code, "MODBUS");
+        assert!(guide_search(Model::Tc, "P930.2").is_empty());
+        assert_eq!(guide_search(Model::Ta, "labtune")[0].bit, Some(3));
+        assert_eq!(guide_search(Model::Mdi, "#701")[0].number, "0701");
+    }
 
     #[test]
     fn ncdata_hint_is_specific() {

@@ -90,7 +90,14 @@ fn main() -> iced::Result {
     })
     .settings(iced::Settings {
         vsync: false,
-        default_font: Font::with_name("Inter"),
+        default_font: view::REG,
+        fonts: vec![
+            include_bytes!("../fonts/Regular.ttf").as_slice().into(),
+            include_bytes!("../fonts/Medium.ttf").as_slice().into(),
+            include_bytes!("../fonts/SemiBold.ttf").as_slice().into(),
+            include_bytes!("../fonts/Mono.ttf").as_slice().into(),
+            include_bytes!("../fonts/Chinese.otf").as_slice().into(),
+        ],
         default_text_size: iced::Pixels(14.),
         ..Default::default()
     })
@@ -837,13 +844,18 @@ impl Studio {
                 if self.lib.net != net || self.lib.model != self.model {
                     let reset = self.lib.model.profile() != self.model.profile()
                         || self.lib.net[..2] != net[..2];
-                    self.changes.invalidate();
+                    self.changes.reset_connection();
+                    self.nc.guide_query.clear();
+                    self.nc.guide_page = 0;
                     self.macros.invalidate();
                     self.dashboard.reset();
                     self.cnc_panel.reset();
                     self.mcp.reset_session();
                     self.lib.net = net;
                     self.lib.model = self.model;
+                    if self.page == Page::Panel && self.lib.model != Model::Mdi {
+                        self.page = Page::All;
+                    }
                     if reset {
                         self.nc = nc::Data::new(self.model);
                         self.remote = None;
@@ -1421,14 +1433,18 @@ impl Studio {
             }
             Msg::ConfirmData(v) => self.confirm_data = v,
             Msg::Page(Page::Panel) => {
+                if self.lib.model != Model::Mdi { return Task::none(); }
+                self.cnc_panel.standard = self.lib.panel_standard;
                 self.dashboard.stop();
                 let open=self.navigate(Page::Panel);
-                return Task::batch([open,self.panel_event(cnc_panel::Event::Read)]);
+                let event = if self.headless { cnc_panel::Event::Read } else { cnc_panel::Event::Watch };
+                return Task::batch([open, self.panel_event(event)]);
             }
             Msg::Page(Page::Status) => {
                 self.cnc_panel.stop();
                 let open = self.navigate(Page::Status);
-                return Task::batch([open, self.dashboard_event(dashboard::Event::Read)]);
+                let event = if self.headless { dashboard::Event::Read } else { dashboard::Event::Watch };
+                return Task::batch([open, self.dashboard_event(event)]);
             }
             Msg::Page(page) => return self.navigate(page),
             Msg::Expand(id) => {

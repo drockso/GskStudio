@@ -1,4 +1,4 @@
-//! Native GSK RM TCP client for the 980MDi. Selection changes are isolated in program_selection.
+//! Native GSK RM TCP client. Non-MDi models use a separate parameter connection. Selection changes are isolated in program_selection.
 //! Only one request in flight. Transport and framing errors invalidate the session.
 use crate::i18n::{tr, render};
 use std::{
@@ -228,6 +228,9 @@ fn transact(s: &mut (impl Read + Write), request: &[u8]) -> io::Result<Vec<u8>> 
 }
 
 fn identify(s: &mut (impl Read + Write)) -> io::Result<String> {
+    identify_for(s, "980MDi")
+}
+fn identify_for(s: &mut (impl Read + Write), expected: &str) -> io::Result<String> {
     let data = exchange(s, Query::Model)?;
     let Some((&n, rest)) = data.split_first() else {
         return Err(invalid("missing model"));
@@ -236,21 +239,24 @@ fn identify(s: &mut (impl Read + Write)) -> io::Result<String> {
         .get(..n as usize)
         .filter(|_| (1..=32).contains(&n))
         .ok_or_else(|| invalid("invalid model length"))?;
-    model_name(text)
+    checked_model(text, expected)
 }
 pub fn model_name(text: &[u8]) -> io::Result<String> {
+    checked_model(text, "980MDi")
+}
+fn checked_model(text: &[u8], expected: &str) -> io::Result<String> {
     let name = std::str::from_utf8(text)
         .map_err(|_| invalid("invalid model string"))?
         .trim_end_matches('\0')
         .trim();
     let upper = name.to_ascii_uppercase();
     let id = upper.strip_prefix("GSK").unwrap_or(&upper).trim_start();
-    if !matches!(
-        id,
-        "980MDI" | "980MDIH" | "980MDI-H" | "980MDI-H (8.4)" | "980MDI-H(8.4)"
-    ) || !name.bytes().all(|v| v.is_ascii_graphic() || v == 32)
+    let mdi_variant = expected == "980MDi"
+        && matches!(id, "980MDIH" | "980MDI-H" | "980MDI-H (8.4)" | "980MDI-H(8.4)");
+    if (!id.eq_ignore_ascii_case(expected) && !mdi_variant)
+        || !name.bytes().all(|v| v.is_ascii_graphic() || v == 32)
     {
-        return Err(invalid(format!("expected 980MDi, received {name:?}")));
+        return Err(invalid(format!("{} · {expected} ≠ {name:?}", tr("Модель в настройках не совпадает с ответом ЧПУ"))));
     }
     Ok(name.to_owned())
 }
@@ -330,9 +336,19 @@ impl Reader {
     pub fn connect(ip: Ipv4Addr) -> io::Result<Self> {
         Self::open(SocketAddr::from((ip, 6000)))
     }
+    pub(crate) fn connect_parameters(ip: Ipv4Addr, expected: &str) -> io::Result<Self> {
+        Self::open_for(SocketAddr::from((ip, 6000)), expected)
+    }
     fn open(addr: SocketAddr) -> io::Result<Self> {
+        Self::open_for(addr, "980MDi")
+    }
+    fn open_for(addr: SocketAddr, expected: &str) -> io::Result<Self> {
         let mut socket = session(addr)?;
-        let model = identify(&mut socket).map_err(rm_stage("GetCncTypeName"))?;
+        let model = if expected == "980MDi" {
+            identify(&mut socket)
+        } else {
+            identify_for(&mut socket, expected)
+        }.map_err(rm_stage("GetCncTypeName"))?;
         Ok(Self {
             socket,
             model,
@@ -394,6 +410,20 @@ mod tests {
     const MODEL: &[u8] = b"\x93\0\x13\0\x9c\x64\x1e\xc8\x1e\x17\x10\x01\x0b\0\0\x07980MDiH\x55\xaa";
     const SAMPLE: &[u8] =
         b"\x93\0\x10\0\x9c\x64\x1e\xc8\x1e\x17\x10\x01\x50\0\0\0\0\xc0\x3f\0\x55\xaa";
+    #[test]
+    fn expected_parameter_model_is_exact() {
+        for name in ["980MDc", "980MDi", "980TDc", "980TTc", "988T", "988TA", "988TC"] {
+            let response = format!("GSK {name}");
+            assert!(checked_model(response.as_bytes(), name).is_ok());
+            assert_eq!(model_name(response.as_bytes()).is_ok(), name == "980MDi");
+        }
+        assert!(checked_model(b"988TA", "988T").is_err());
+        assert!(checked_model(b"980MDi-H", "980MDc").is_err());
+        assert!(checked_model(b"980MDi-H", "980MDi").is_ok());
+        let mut io = fixture(MODEL);
+        assert!(identify_for(&mut io, "988TC").is_err());
+        assert_eq!(io.tx, Query::Model.packet().unwrap());
+    }
     #[test]
     fn system_reads() {
         for id in [1000u16, 1032, 1133, 2001, 3003, 4022, 5021, 5325] {

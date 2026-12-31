@@ -626,6 +626,8 @@ fn diagnostics<'a>(d: &'a Dashboard, s: &'a Snapshot) -> El<'a> {
         line(LINE_COLOR),
         pick_list(&Probe::ALL[..], Some(d.probe), |p| msg(E::Select(p)))
             .style(pick_style)
+            .menu_style(pick_menu)
+            .font(ui_font())
             .text_size(14)
             .padding(10)
             .width(Fill)
@@ -845,14 +847,7 @@ impl Studio {
                 status = status.push(bold(sample.data.model.as_str(), 13., INK))
             }
         }
-        let fast = d.fast.load(Ordering::Relaxed);
-        status = status
-            .push(space::horizontal())
-            .push(tab(tr("1 с"), !fast, E::Fast(false)))
-            .push(tip(
-                tab(tr("100 мс"), fast, E::Fast(true)),
-                tr("Абсолютные координаты, подача и обороты. Остальные данные обновляются реже."),
-            ));
+        status = status.push(space::horizontal());
         if d.watch || d.busy {
             status = status.push(action(
                 if d.watch {
@@ -1122,7 +1117,7 @@ fn dashboard_preview() {
             }).collect();
             p.kind = sample.target.kind;
             p.index = "0777".into();
-            p.axis = "2".into();
+            p.axis = 2;
             p.bit = "3".into();
             p.value = "1".into();
             p.review = (name=="changesreview").then(||sample.review("1").unwrap());
@@ -1141,9 +1136,6 @@ fn dashboard_preview() {
         }
         app.dashboard.guide = matches!(name, "guide" | "offline");
         app.dashboard.watch = matches!(name, "overview" | "details");
-        app.dashboard
-            .fast
-            .store(name == "overview", Ordering::Relaxed);
         let size = Size::new(app.width, app.height);
         let bounds = Rectangle::with_size(size);
         r.reset(bounds);

@@ -140,6 +140,11 @@ mod tests {
         for (text, skip) in [
             (include_str!("980mdi.tsv"), 3),
             (include_str!("980mdc.tsv"), 3),
+            (include_str!("980tdc.tsv"), 4),
+            (include_str!("980ttc.tsv"), 4),
+            (include_str!("988t.tsv"), 4),
+            (include_str!("988ta.tsv"), 4),
+            (include_str!("988tc.tsv"), 4),
             (include_str!("commands.tsv"), 1),
         ] {
             for line in text.lines() {

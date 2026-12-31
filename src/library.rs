@@ -17,6 +17,8 @@ pub struct Library {
     #[serde(default)]
     pub macro_modbus: bool,
     #[serde(default)]
+    pub panel_standard: bool,
+    #[serde(default)]
     pub mcp_enabled: bool,
     #[serde(default)]
     pub mcp_cnc_write: bool,

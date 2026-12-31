@@ -619,3 +619,13 @@ O8999.CNC занят другой программой. Файл сохранё�
 1 с	1 s	1 s	1 s	1 s	1 秒
 100 мс	100 ms	100 ms	100 ms	100 ms	100 毫秒
 мс	ms	ms	ms	ms	毫秒
+Прочитать имена осей (P1020)	Read axis names (P1020)	Achsnamen lesen (P1020)	Leer nombres de ejes (P1020)	Lire les noms des axes (P1020)	读取轴名称 (P1020)
+Общий параметр — 0. Для шпинделя используйте номер без учёта буквы.	Use 0 for common parameters. For a spindle, use the number and ignore the axis letter.	Allgemeine Parameter verwenden 0. Bei Spindeln gilt nur die Nummer.	Use 0 para parámetros generales. Para el husillo solo cuenta el número.	Utilisez 0 pour les paramètres généraux. Pour la broche, seul le numéro compte.	通用参数选 0。主轴只看编号，忽略轴名。
+Не удалось определить имена осей. Используйте номера.	Axis names unavailable. Use the numbers.	Achsnamen nicht verfügbar. Verwenden Sie die Nummern.	Nombres de ejes no disponibles. Use los números.	Noms des axes indisponibles. Utilisez les numéros.	无法确定轴名称，请使用编号。
+Битовый	Bit field	Bitfeld	Campo de bits	Champ de bits	位参数
+Числовой	Numeric	Numerisch	Numérico	Numérique	数值参数
+Выберите тип параметра	Select parameter type	Parametertyp wählen	Seleccione el tipo de parámetro	Choisir le type de paramètre	请选择参数类型
+Авто	Auto	Auto	Auto	Auto	自动
+Общий	Common	Allgemein	General	Général	通用
+Канал	Channel	Kanal	Canal	Canal	通道
+Модель в настройках не совпадает с ответом ЧПУ	Configured model differs from the CNC response	Eingestelltes Modell stimmt nicht mit der CNC-Antwort überein	El modelo configurado no coincide con la respuesta del CNC	Le modèle configuré diffère de la réponse de la CN	设置的型号与数控系统响应不符

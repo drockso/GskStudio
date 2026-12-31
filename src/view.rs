@@ -34,20 +34,22 @@ const DIM: Color = color!(0xb3bfda);
 const PALE: Color = color!(0xd2daee);
 fn ui_font() -> Font {
     if Language::active() == Language::Chinese {
-        Font::with_name("Microsoft YaHei UI")
+        Font::with_name("Studio Chinese")
     } else {
         REG
     }
 }
-pub const REG: Font = Font::with_name("Inter");
+pub const REG: Font = Font::with_name("Studio Sans");
 pub const SEMI: Font = Font {
     weight: font::Weight::Semibold,
     ..REG
 };
-const MID: Font = Font {
-    weight: font::Weight::Medium,
-    ..REG
-};
+fn menu_font(selected: bool) -> Font {
+    Font {
+        weight: if selected { font::Weight::Semibold } else { font::Weight::Medium },
+        ..ui_font()
+    }
+}
 pub fn short(s: &str, n: usize) -> String {
     if s.chars().count() <= n {
         s.to_string()
@@ -61,12 +63,12 @@ pub fn short(s: &str, n: usize) -> String {
 fn txt<'a>(s: impl Into<Cow<'a, str>>, px: f32, c: Color) -> Text<'a> {
     text(s.into())
         .shaping(iced::advanced::text::Shaping::Advanced)
-        .font(REG)
+        .font(ui_font())
         .size(px)
         .color(c)
 }
 fn bold<'a>(s: impl Into<Cow<'a, str>>, px: f32, c: Color) -> Text<'a> {
-    txt(s, px, c).font(SEMI)
+    txt(s, px, c).font(menu_font(true))
 }
 fn border(radius: f32, stroke: Color) -> Border {
     iced::border::rounded(radius)
@@ -220,27 +222,39 @@ fn small<'a>(key: &str, hint: &'a str, msg: Msg, dark: bool) -> El<'a> {
         .on_press(msg);
     tip(button, hint)
 }
+fn control_border(focused: bool) -> Border {
+    border(9., if focused { PURPLE } else { EDGE })
+}
 fn pick_style(
-    theme: &Theme,
+    _: &Theme,
     status: iced::widget::pick_list::Status,
 ) -> iced::widget::pick_list::Style {
+    let open = matches!(status, iced::widget::pick_list::Status::Opened { .. });
     iced::widget::pick_list::Style {
         text_color: INK,
         placeholder_color: MUTED,
-        handle_color: SUB,
-        ..iced::widget::pick_list::default(theme, status)
+        handle_color: if open { VIOLET } else { SUB },
+        background: WHITE.into(),
+        border: control_border(open),
+    }
+}
+fn pick_menu(_: &Theme) -> iced::widget::overlay::menu::Style {
+    iced::widget::overlay::menu::Style {
+        background: WHITE.into(),
+        border: control_border(false),
+        text_color: INK,
+        selected_text_color: VIOLET,
+        selected_background: TINT.into(),
+        shadow: Shadow {
+            color: color!(0x192851, 0.13),
+            offset: Vector::new(0., 4.),
+            blur_radius: 14.,
+        },
     }
 }
 fn input_style(_: &Theme, s: text_input::Status) -> text_input::Style {
     text_input::Style {
-        border: border(
-            9.,
-            if matches!(s, text_input::Status::Focused { .. }) {
-                PURPLE
-            } else {
-                EDGE
-            },
-        ),
+        border: control_border(matches!(s, text_input::Status::Focused { .. })),
         background: WHITE.into(),
         icon: SUB,
         placeholder: MUTED,
@@ -282,7 +296,7 @@ fn pair<'a>(label: &'a str, value: impl Into<Cow<'a, str>>) -> El<'a> {
     row![
         txt(label, 13., SUB),
         space::horizontal(),
-        txt(value, 13., INK).font(MID)
+        txt(value, 13., INK).font(menu_font(false))
     ]
     .align_y(Center)
     .into()
@@ -330,11 +344,7 @@ impl Studio {
         ]
         .spacing(11)
         .align_y(Center);
-        let mut nav = column![
-            container(logo).padding([14, 12]),
-            space::vertical().height(8)
-        ]
-        .spacing(4);
+        let mut nav = Column::new().spacing(4);
         for (page, key, label) in [
             (Page::All, "library", tr("Все файлы")),
             (Page::Stars, "star", tr("Избранное")),
@@ -347,11 +357,14 @@ impl Studio {
             (Page::History, "history", tr("Журнал операций")),
             (Page::Mcp, "mcp", tr("MCP Сервер")),
         ] {
+            if page == Page::Panel && self.lib.model != Model::Mdi {
+                continue;
+            }
             let on = self.page == page;
             let c = if on { WHITE } else { PALE };
             let mut item = row![
                 icon(key, 19., c),
-                txt(label, 14., c).font(if on { SEMI } else { MID })
+                txt(label, 14., c).font(menu_font(on))
             ]
             .spacing(12)
             .align_y(Center);
@@ -455,7 +468,7 @@ impl Studio {
                         if depth == 0 { LILAC } else { c }
                     ),
                     txt(short(self.label(id), n.saturating_sub(pad / 8)), 13., c)
-                        .font(if depth == 0 { SEMI } else { MID })
+                        .font(menu_font(depth == 0))
                 ]
                 .spacing(9)
                 .align_y(Center);
@@ -499,7 +512,7 @@ impl Studio {
             button(
                 row![
                     icon("settings", 18., PALE),
-                    txt(tr("Настройки"), 13.5, PALE).font(MID)
+                    txt(tr("Настройки"), 13.5, PALE).font(menu_font(false))
                 ]
                 .spacing(11)
                 .align_y(Center)
@@ -518,9 +531,9 @@ impl Studio {
         .align_y(Center);
         container(
             column![
-                nav,
-                space::vertical().height(1),
-                line(color!(0x303850)),
+                container(logo).padding([14, 12]),
+                list(nav.width(Fill)).height(self.panels.navigation_height(self.height)),
+                self.divider(panels::Side::Navigation),
                 container(section).padding([0, 9]),
                 list(roots.width(Fill)),
                 settings
@@ -1805,6 +1818,8 @@ impl Studio {
                         Msg::ChooseLanguage,
                     )
                     .style(pick_style)
+                    .menu_style(pick_menu)
+                    .font(ui_font())
                     .text_shaping(iced::advanced::text::Shaping::Advanced)
                     .text_size(14)
                     .width(190)
@@ -1828,6 +1843,8 @@ impl Studio {
                         Msg::ChooseModel,
                     )
                     .style(pick_style)
+                    .menu_style(pick_menu)
+                    .font(ui_font())
                     .placeholder(tr("Выберите модель"))
                     .text_shaping(iced::advanced::text::Shaping::Advanced)
                     .text_size(14)

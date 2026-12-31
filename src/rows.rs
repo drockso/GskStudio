@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 pub const HEIGHT: f32 = 52.;
 const LINE: f32 = 23.;
-pub const MONO: Font = Font::with_name("Cascadia Mono");
+pub const MONO: Font = Font::with_name("Studio Mono");
 
 fn visible(b: Rectangle, v: &Rectangle, step: f32, count: usize) -> std::ops::Range<usize> {
     let y = v.y - b.y;

@@ -47,56 +47,24 @@ impl Studio {
         ]
         .spacing(12);
         if d.guide {
-            let q = d
-                .guide_query
-                .trim()
-                .trim_start_matches('№')
-                .trim()
-                .to_lowercase();
-            let found = crate::nc::notes()
-                .filter(|_| !d.guide_mdi)
-                .chain(crate::nc::mdi_notes().filter(|_| d.guide_mdi))
-                .filter(|n| {
-                    q.is_empty()
-                        || n.address.to_lowercase().contains(&q)
-                        || format!(
-                            "{} {} {} {}",
-                            n.number,
-                            n.code,
-                            n.bit.map(|b| format!("b{b}")).unwrap_or_default(),
-                            n.text
-                        )
-                        .to_lowercase()
-                        .contains(&q)
-                })
-                .collect::<Vec<_>>();
+            let found = crate::nc::guide_search(self.lib.model, &d.guide_query);
             let pages = found.len().div_ceil(PAGE).max(1);
-            let mut menu = Row::new().spacing(10).align_y(Center);
-            for (mdi, name) in [(true, "980MDi"), (false, "980MDc")] {
-                menu = menu.push(action(
-                    name,
-                    "",
-                    mdi == d.guide_mdi,
-                    Msg::Nc(E::GuideModel(mdi)),
-                ));
+            let mut menu = row![
+                badge(self.lib.model.to_string(), VIOLET, TINT),
+                field(tr("Номер, код или описание"), &d.guide_query, |q| {
+                    Msg::Nc(E::GuideQuery(q))
+                }).id("search").width(Fill)
+            ]
+            .spacing(10)
+            .align_y(Center);
+            if !d.guide_query.is_empty() {
+                menu = menu.push(small("x", tr("Очистить"), Msg::Nc(E::GuideQuery(String::new())), false));
             }
-            menu = menu.push(txt(
-                if d.guide_mdi {
-                    "980MDi · PRMV 1/6"
-                } else {
-                    "980MDc · PRMV 1/4"
-                },
-                12.,
-                SUB,
-            ));
-            body = body.push(menu).push(
-                field(
-                    tr("Номер, код или описание"),
-                    &d.guide_query,
-                    |q| Msg::Nc(E::GuideQuery(q)),
-                )
-                .id("search"),
-            );
+            if matches!(self.lib.model, Model::Mdi | Model::Mdc) {
+                let layout = if self.lib.model == Model::Mdi { "PRMV 1/6" } else { "PRMV 1/4" };
+                menu = menu.push(badge(layout, VIOLET, TINT));
+            }
+            body = body.push(menu);
             let mut items = Column::new().spacing(2);
             for n in found.iter().skip(d.guide_page * PAGE).take(PAGE) {
                 let id = match n.bit {
@@ -112,7 +80,9 @@ impl Studio {
                 ]
                 .spacing(10)
                 .align_y(Center);
-                if d.guide_mdi {
+                if !n.scope.is_empty() {
+                    cells = cells.push(badge(n.scope_label(), VIOLET, TINT));
+                } else if self.lib.model == Model::Mdi {
                     if n.address != "-" {
                         cells = cells.push(bold(format!("≈ {}", n.address), 12., VIOLET).width(72))
                     } else {
@@ -162,6 +132,8 @@ impl Studio {
                         Msg::Nc(E::Select(s))
                     })
                     .style(pick_style)
+                    .menu_style(pick_menu)
+                    .font(ui_font())
                     .placeholder(tr("Снимки"))
                     .text_size(13)
                     .padding(9)
@@ -183,6 +155,8 @@ impl Studio {
                         Msg::Nc(E::Compare(Some(s)))
                     })
                     .style(pick_style)
+                    .menu_style(pick_menu)
+                    .font(ui_font())
                     .placeholder(tr("Сравнить"))
                     .text_size(13)
                     .padding(9)

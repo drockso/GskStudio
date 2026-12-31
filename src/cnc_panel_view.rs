@@ -357,7 +357,6 @@ impl Studio {
         ]
         .spacing(8)
         .align_y(Center);
-        let fast = p.fast.load(Ordering::Relaxed);
         if width > 930.
             && p.watch
             && let Some(delta) = p.sample.as_ref().and_then(|s| s.interval)
@@ -368,14 +367,7 @@ impl Studio {
                 SUB,
             ))
         }
-        tools = tools
-            .push(space::horizontal())
-            .push(tab(tr("1 с"), !fast, E::Fast(false)))
-            .push(tab(
-                tr("100 мс"),
-                fast,
-                E::Fast(true),
-            ));
+        tools = tools.push(space::horizontal());
         if p.watch || p.busy {
             tools = tools.push(action(
                 if p.watch {

@@ -124,7 +124,7 @@ impl Studio {
                 "Invalid token or changed connection",
             )?;
             let started = Instant::now();
-            let row = changes::commit(pending.plan, Origin::MCP, || {
+            let row = changes::commit(pending.plan, self.lib.model, Origin::MCP, || {
                 connected() && scope.enabled() && started.elapsed() < Duration::from_secs(24)
             })?;
             if row.status != Status::Verified {
@@ -151,7 +151,7 @@ impl Studio {
         if action == "prepare" {
             target.parse_value(&text).map_err(|e| e.to_string())?;
         }
-        let sample = changes::inspect(ip, target)?;
+        let sample = changes::inspect(ip, self.lib.model, target)?;
         if action == "read" {
             let mut result = json!({"target":target,"ip":ip,"model":sample.model,"raw":sample.raw,"current":target.visible(sample.raw)});
             if target.kind.parameter()

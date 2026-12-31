@@ -273,11 +273,16 @@ pub fn commit(
     c: Change,
     before_send: impl FnOnce() -> io::Result<()>,
 ) -> io::Result<Scalar> {
-    apply(&mut reader.socket, c, before_send)
+    let mdi = super::model_name(reader.model.as_bytes()).is_ok();
+    if !mdi && !c.target.kind.parameter() {
+        return Err(invalid("GSKRM · SetParamValue / SetParamBitValue"));
+    }
+    apply(&mut reader.socket, c, mdi, before_send)
 }
 fn apply(
     s: &mut (impl Read + Write),
     c: Change,
+    mdi: bool,
     before_send: impl FnOnce() -> io::Result<()>,
 ) -> io::Result<Scalar> {
     let access = fetch(s, Field::Access)?;
@@ -289,7 +294,7 @@ fn apply(
     }
     let emergency = match fetch(s, Field::Emergency) {
         Ok(b) => number(&b)? != 0,
-        Err(e) if e.kind() == io::ErrorKind::Unsupported => false,
+        Err(e) if mdi && e.kind() == io::ErrorKind::Unsupported => false,
         Err(e) => return Err(e),
     };
     if emergency || number(&fetch(s, Field::Alarms)?)? != 0 {

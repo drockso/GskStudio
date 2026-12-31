@@ -1,4 +1,4 @@
-"""980MDi test double. No connection to an external controller."""
+"""GSKRM test double. No connection to an external controller."""
 import socketserver
 import struct
 import threading
@@ -29,6 +29,9 @@ class RM(socketserver.TCPServer):
         self.macro = struct.pack("<fB", 2.5, 0)
         self.param, self.pitch, self.tools = 7, 42, {}
         self.fault = None
+        self.model = b"980MDiH"
+        self.address = (777, 2)
+        self.mask = 8
         self.program = b'O0002.CNC'
         self.writes = []
         self.errors = []
@@ -47,12 +50,14 @@ class RM(socketserver.TCPServer):
         if op == 0x22:
             if self.fault == "emergency":
                 return 0, struct.pack("<I", 1)
+            if self.model != b"980MDiH":
+                return 0, bytes(4)
             return 3, b""
         if op == 0x50:
             assert args == b"\0\xf4\x01"
             return 0, self.macro
         if op == 0x30:
-            assert args == struct.pack("<HB", 777, 2)
+            assert args == struct.pack("<HB", *self.address)
             return 0, struct.pack("<i", self.param)
         if op == 0x61:
             assert args == b"\x02\0"
@@ -73,11 +78,11 @@ class RM(socketserver.TCPServer):
                 self.macro = args[3:]
             elif op == 0x31:
                 n, axis, mask, value = struct.unpack("<HBBi", args)
-                assert (n, axis) == (777, 2)
+                assert (n, axis) == self.address
                 if mask == 255:
                     self.param = value
                 else:
-                    assert mask == 8 and value in (0, 8)
+                    assert mask == self.mask and value in (0, mask)
                     self.param = (self.param & ~mask) | value
                     if self.fault == "adjacent":
                         self.param ^= 1
@@ -89,7 +94,7 @@ class RM(socketserver.TCPServer):
                 assert n == 2
             return 0, b""
         return 0, {
-            11: b"\x07980MDiH",
+            11: bytes([len(self.model)]) + self.model,
             10: bytes([1 if self.fault == "access" else 2]),
             0x81: struct.pack("<II", int(self.fault == "alarm"), 0),
             0x11: struct.pack("<I", 2 if self.fault == "running" else 1),
@@ -105,6 +110,22 @@ def exercise_changes(host, env, tmp, call, wait):
         try:
             subprocess.run([host, "--ignored", "changes_gui_loopback"], env=env, check=True)
             test(rm, tmp, call, wait)
+            rm.fault = None
+            for model, index, mask in [
+                ("980MDc", 1, 2), ("980MDi", 1, 2), ("980TDc", 1, 1),
+                ("980TTc", 1, 1), ("988T", 0, 4), ("988TA", 0, 4), ("988TC", 0, 4),
+            ]:
+                rm.model = model.encode("ascii")
+                rm.param, rm.address, rm.mask = 128, (index, 0), mask
+                before = len(rm.writes)
+                subprocess.run([host, "--ignored", "changes_gui_loopback"],
+                               env=dict(env, GSK_TEST_PARAM_MODEL=model), check=True)
+                assert len(rm.writes) == before + 1 and rm.param == (128 | mask)
+            count = len(rm.writes)
+            data = dict(function="SetParamValue", index=777, axis=2)
+            call("cnc_changes", "read", **data, fail=True)
+            assert len(rm.writes) == count
+            print("GUI parameter read, bit write and verification for 7 models, model mismatch blocked")
         finally:
             rm.shutdown()
             thread.join()

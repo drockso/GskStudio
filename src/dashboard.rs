@@ -26,17 +26,12 @@ pub fn state_label(n: u32) -> Option<&'static str> {
     ["RESET", "STOP", "RUN", "HOLD"].get(n as usize).copied()
 }
 
-const REFRESH: Duration = Duration::from_secs(1);
+pub(crate) const REFRESH: Duration = Duration::from_millis(100);
 pub const STALE_AFTER: Duration = Duration::from_secs(3);
 
 // No catch-up bursts after a slow read. Always leave the CNC an idle interval.
-pub(crate) fn poll_delay(elapsed: Duration, fast: bool) -> Duration {
-    let target = if fast {
-        Duration::from_millis(100)
-    } else {
-        REFRESH
-    };
-    target.saturating_sub(elapsed).max(target / 10)
+pub(crate) fn poll_delay(elapsed: Duration) -> Duration {
+    REFRESH.saturating_sub(elapsed).max(REFRESH / 10)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -132,7 +127,6 @@ pub enum Event {
     Extra(String),
     Inspect,
     Scale(bool),
-    Fast(bool),
     Sample(u64, Arc<Sample>),
     Work(u64, Arc<WorkOffsets>),
     ReloadWork,
@@ -172,7 +166,6 @@ pub struct Dashboard {
     pub points: VecDeque<[Option<f32>; 2]>,
     pub busy: bool,
     pub watch: bool,
-    pub fast: Arc<AtomicBool>,
     pub guide: bool,
     pub section: Section,
     pub error: Option<String>,
@@ -298,11 +291,6 @@ impl Studio {
                 }
                 return self.dashboard_event(Event::Read);
             }
-            Event::Fast(fast) => {
-                d.fast.store(fast, Ordering::Relaxed);
-                d.points.clear();
-                return Task::none();
-            }
             Event::Scale(seconds) => {
                 d.raw_seconds = seconds;
                 return Task::none();
@@ -346,11 +334,12 @@ impl Studio {
                 return Task::none();
             }
         };
+        let retry = !self.headless && matches!(event, Event::Read) && d.error.is_some();
         d.stop();
         d.answer = None;
         d.error = None;
         d.busy = true;
-        d.watch = matches!(event, Event::Watch);
+        d.watch = retry || matches!(event, Event::Watch);
         if d.watch {
             d.points.clear();
         }
@@ -358,7 +347,6 @@ impl Studio {
         let stop = d.stop.clone();
         let id = d.generation;
         let live = d.watch;
-        let fast = d.fast.clone();
         d.reload_work = Arc::default();
         let reload = d.reload_work.clone();
         let history = matches!(event, Event::History);
@@ -394,8 +382,7 @@ impl Studio {
 
                 while !cancelled() {
                     let start = Instant::now();
-                    let quick = live && fast.load(Ordering::Relaxed);
-                    monitor.next_pass(quick);
+                    monitor.next_pass(live);
                     let data = monitor.snapshot(&mut reader, history, cancelled, |n, total| {
                         send(Event::LogProgress(id, n, total))
                     })?;
@@ -403,7 +390,7 @@ impl Studio {
                     let sample = Sample {
                         data,
                         at: chrono::Local::now()
-                            .format(if quick { "%H:%M:%S%.3f" } else { "%H:%M:%S" })
+                            .format(if live { "%H:%M:%S%.3f" } else { "%H:%M:%S" })
                             .to_string(),
                         elapsed: received.duration_since(start),
                         interval: previous
@@ -432,13 +419,7 @@ impl Studio {
                     }
                     if let Some(table) = pending.as_mut() {
                         let total = 6 * axes.len();
-                        let limit = if !live {
-                            total
-                        } else if quick {
-                            1
-                        } else {
-                            6
-                        };
+                        let limit = if live { 1 } else { total };
                         for _ in 0..limit {
                             if cursor == total {
                                 break;
@@ -460,11 +441,7 @@ impl Studio {
                         break;
                     }
                     while !cancelled() {
-                        let next = received
-                            + poll_delay(
-                                received.duration_since(start),
-                                fast.load(Ordering::Relaxed),
-                            );
+                        let next = received + poll_delay(received.duration_since(start));
                         let remaining = next.saturating_duration_since(Instant::now());
                         if remaining.is_zero() {
                             break;
@@ -490,21 +467,14 @@ mod tests {
     #[test]
     fn polling_counts_read_time_and_never_catches_up() {
         assert_eq!(
-            poll_delay(Duration::from_millis(76), true),
+            poll_delay(Duration::from_millis(76)),
             Duration::from_millis(24)
         );
         assert_eq!(
-            poll_delay(Duration::from_millis(122), true),
+            poll_delay(Duration::from_millis(122)),
             Duration::from_millis(10)
         );
-        assert_eq!(
-            poll_delay(Duration::from_millis(350), false),
-            Duration::from_millis(650)
-        );
-        assert_eq!(
-            poll_delay(Duration::from_secs(2), false),
-            Duration::from_millis(100)
-        );
+        assert_eq!(poll_delay(Duration::from_secs(2)), Duration::from_millis(10));
     }
 
     #[test]

@@ -59,15 +59,15 @@ const SPECS: &[(&str, &str, &str, &str)] = &[
     ),
     (
         "dashboard",
-        "read refresh watch stop alarms overview details history inspect units interval guide offsets",
+        "read refresh watch stop alarms overview details history inspect units guide offsets",
         "index value text flag offset limit",
-        "Status page. history loads the entire alarm log. read pages history via offset and limit (default 100). read returns latest measurements. history/inspect when paused. inspect: text=parameter|diagnostic|plc|length|length_wear|radius|radius_wear|pitch|life|used|tool_state, index=number, use index alone for H/D geometry and wear. For other probes value=axis, PLC type or tool index as decimal string. units flag=true for raw seconds. interval index=100 or 1000 ms, fast mode prioritizes absolute coordinates, actual feed and spindle.",
+        "Status page. history loads the entire alarm log. read pages history via offset and limit (default 100). read returns latest measurements. history/inspect when paused. inspect: text=parameter|diagnostic|plc|length|length_wear|radius|radius_wear|pitch|life|used|tool_state, index=number, use index alone for H/D geometry and wear. For other probes value=axis, PLC type or tool index as decimal string. units flag=true for raw seconds. Monitoring targets 100 ms and prioritizes absolute coordinates, actual feed and spindle.",
     ),
     (
         "panel",
-        "read refresh watch stop interval layout raw guide",
+        "read refresh watch stop layout raw guide",
         "index text flag",
-        "Read-only 980MDi panel. guide returns connection instructions, raw flag toggles signal view. navigate.panel first. read returns latest sample, X inputs, Y lamps, changes and age. interval index=100 or 1000 ms, layout text=980MDi-H or 980MDi. No control commands.",
+        "Read-only 980MDi panel. guide returns connection instructions, raw flag toggles signal view. navigate.panel first. read returns latest sample, X inputs, Y lamps, changes and age. Monitoring targets 100 ms. layout text=980MDi-H or 980MDi. No control commands.",
     ),
     (
         "macros",
@@ -85,7 +85,7 @@ const SPECS: &[(&str, &str, &str, &str)] = &[
         "parameters",
         "read capture open folder select compare kind query nonzero labelled raw group page guide",
         "index text flag path offset limit",
-        "Parameters page. capture downloads snapshot. open via path. select/compare text=snapshot (empty clears comparison). kind/group/page index. query text; nonzero/labelled/raw flag. guide: text=search, flag=true for MDi, false MDc.",
+        "Parameters page. capture downloads snapshot. open via path. select/compare text=snapshot (empty clears comparison). kind/group/page index. query text; nonzero/labelled/raw flag. guide: configured model only, text=number, P930.2, code or description.",
     ),
     (
         "history",
@@ -469,7 +469,10 @@ impl Studio {
                             Page::Folder(i)
                         }
                         "status" => Page::Status,
-                        "panel" => Page::Panel,
+                        "panel" => {
+                            check(self.lib.model == Model::Mdi, "Panel requires 980MDi or 980MDi-H")?;
+                            Page::Panel
+                        }
                         "machine" => Page::Machine,
                         "parameters" => Page::Data,
                         "macros" => Page::Macros,
@@ -846,7 +849,7 @@ impl Studio {
                         });
                         return Ok(
                             json!({"read_only":true,"raw":p.raw,"busy":p.busy,"watch":p.watch,"stale":p.stale(),"error":p.error,
-                            "target_ms":if p.fast.load(Ordering::Relaxed){100}else{1000},"layout":p.layout(),"sample":frame,"changes":p.changes}),
+                            "target_ms":dashboard::REFRESH.as_millis(),"layout":p.layout(),"sample":frame,"changes":p.changes}),
                         );
                     }
                     "raw" => P::Raw(flag()?),
@@ -855,11 +858,6 @@ impl Studio {
                         "980MDi-H" => false,
                         "980MDi" => true,
                         _ => return Err("Expected 980MDi or 980MDi-H".into()),
-                    }),
-                    "interval" => P::Fast(match idx()? {
-                        100 => true,
-                        1000 => false,
-                        _ => return Err("Expected 100 or 1000 ms".into()),
                     }),
                     "watch" | "refresh" => {
                         check(
@@ -892,7 +890,7 @@ impl Studio {
  "alarms":s.alarms,"messages":s.messages,"log_count":s.log_count,"history":history,"unavailable":s.unavailable.iter().map(|(f,e)|(format!("{f:?}"),e)).collect::<Vec<_>>()})
  });
                     return Ok(
-                        json!({"history_loaded":d.log_sample.as_ref().map(|x|x.data.log.len()),"history_at":d.log_sample.as_ref().map(|x|&x.at),"history_progress":d.log_progress,"busy":d.busy,"watch":d.watch,"target_ms":if d.fast.load(Ordering::Relaxed){100}else{1000},"error":d.error,"answer":d.answer,"sample":sample,"trends":d.points,"work_offsets_g54_through_g59":d.work.as_deref()}),
+                        json!({"history_loaded":d.log_sample.as_ref().map(|x|x.data.log.len()),"history_at":d.log_sample.as_ref().map(|x|&x.at),"history_progress":d.log_progress,"busy":d.busy,"watch":d.watch,"target_ms":dashboard::REFRESH.as_millis(),"error":d.error,"answer":d.answer,"sample":sample,"trends":d.points,"work_offsets_g54_through_g59":d.work.as_deref()}),
                     );
                 }
                 let e = match op {
@@ -935,11 +933,6 @@ impl Studio {
                         }
                     }
                     "stop" => Dash::Stop,
-                    "interval" => Dash::Fast(match idx()? {
-                        100 => true,
-                        1000 => false,
-                        _ => return Err("Expected 100 or 1000 ms".into()),
-                    }),
                     "offsets" => Dash::ReloadWork,
                     "units" => Dash::Scale(flag()?),
                     "alarms" => Dash::Section(dashboard::Section::Alarms),
@@ -1005,14 +998,14 @@ impl Studio {
                     );
                 }
                 if op == "guide" {
-                    let mdi = a["flag"].as_bool().unwrap_or_else(|| d.mdi());
-                    let q = a["text"].as_str().unwrap_or("").to_lowercase();
-                    let notes = if mdi {
-                        Box::new(nc::mdi_notes()) as Box<dyn Iterator<Item = nc::Note>>
-                    } else {
-                        Box::new(nc::notes())
-                    };
-                    return Ok(json!(notes.filter(|n|format!("{} {} {} {}",n.address,n.number,n.code,n.text).to_lowercase().contains(&q)).skip(off).take(lim).map(|n|json!({"number":n.number,"address":n.address,"code":n.code,"bit":n.bit,"description":n.text})).collect::<Vec<_>>()));
+                    let model = self.lib.model;
+                    model.check_network()?;
+                    check(a.get("model").is_none() && a.get("flag").is_none(), "Guide uses the configured CNC model")?;
+                    let found = nc::guide_search(model, a["text"].as_str().unwrap_or(""));
+                    return Ok(json!(found.into_iter().skip(off).take(lim).map(|n|json!({
+                        "model":model.name(),"scope":n.scope,"number":n.number,
+                        "address":n.address,"code":n.code,"bit":n.bit,"description":n.text
+                    })).collect::<Vec<_>>()));
                 }
                 let e = match op {
                     "folder" => {

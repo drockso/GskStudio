@@ -421,8 +421,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn guide_follows_settings_only() {
+        let mut app = Studio { page: Page::Data, ..Default::default() };
+        let mut tasks = vec![];
+        for model in Model::ALL {
+            app.lib.model = model;
+            let args = json!({"action":"guide","limit":1});
+            tools::validate("parameters", &args).unwrap();
+            let rows = app.run_tool("parameters", &args, &mut tasks).unwrap();
+            assert_eq!(rows[0]["model"], model.name());
+        }
+        let other = json!({"action":"guide","model":"988T"});
+        assert!(tools::validate("parameters", &other).is_err());
+        assert!(app.run_tool("parameters", &json!({"action":"guide","flag":true}), &mut tasks).is_err());
+        assert!(tasks.is_empty() && !app.nc.guide);
+    }
+
+    #[test]
     fn panel_mcp_reads_mapped_signals() {
         let mut app=Studio{page:Page::Panel,..Default::default()};
+        app.lib.model = Model::Mdi;
         let mut x=[0;12];
         x[4]=32;
         app.cnc_panel.sample=Some(Arc::new(cnc_panel::Sample{
@@ -549,6 +567,7 @@ mod tests {
         );
         assert!(base.join("mcp-smoke").is_file());
         let mut app = Studio::default();
+        app.lib.model = Model::Mdi;
         app.lib.net = [
             "127.0.0.1".into(),
             std::env::var("GSK_TEST_CNC").unwrap(),

@@ -88,7 +88,7 @@ def run(host, tmp, cnc):
         tools = request("tools/list")["tools"]
         assert len({x["name"] for x in tools}) == len(tools) >= 16
         panel = next(t for t in tools if t["name"] == "panel")
-        assert set(panel["inputSchema"]["properties"]["action"]["enum"]) == {"read", "watch", "stop", "refresh", "interval", "layout", "raw", "guide"}
+        assert set(panel["inputSchema"]["properties"]["action"]["enum"]) == {"read", "watch", "stop", "refresh", "layout", "raw", "guide"}
         assert call("studio_state")["ip"] == "127.0.0.1"
         s = call("studio_state")
         assert s["isolated"] and not s["busy"] and not s["editor"] and s["dialog"] == "None"
@@ -237,7 +237,7 @@ def run(host, tmp, cnc):
         assert before == len(cnc.requests)
         call("dialog", "dismiss")
         call("navigate", "parameters")
-        assert call("parameters", "guide", flag=True, limit=1)
+        assert call("parameters", "guide", limit=1)[0]["model"] == "980MDi"
         call("navigate", "macros")
         assert not call("macros", "read")["busy"]
         call("settings", "edit", value="980MDi")
