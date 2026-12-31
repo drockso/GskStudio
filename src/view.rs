@@ -2010,6 +2010,27 @@ impl Studio {
                         ))
                     }
                 }
+                Dialog::PlcWrite(n,bit,old,_) => {
+                    heading=format!("{} · K{n:04}.{bit}",tr("Бит PLC"));
+                    let next=*old ^ (1u8 << *bit);
+                    let before=(*old >> *bit)&1;
+                    section=section.push(pair(tr("Контроллер"),format!("{} · {}:6000",self.lib.model,self.lib.net[0])));
+                    if let Some(sample)=&self.workspace.plc.samples[crate::plc::Bank::K as usize]
+                        && let Some(Ok(ld))=&sample.ladder {
+                        section=section.push(txt(ld.path.as_str(),12.,SUB));
+                        if let Some(symbol)=ld.bits.get(&(*n,*bit)){
+                            section=section.push(txt(symbol.text(),14.,INK));
+                        }
+                    }
+                    section=section.push(line(LINE_COLOR))
+                        .push(pair(tr("Бит"),format!("{before} → {}",1-before)))
+                        .push(bold(format!("K{n:04}   {old:08b} → {next:08b}"),16.,INK).font(rows::MONO))
+                        .push(txt(tr("GSKRM запишет весь байт. Проверьте назначение бита и остановите станок. Запись на этой стойке не проверена."),13.,AMBER))
+                        .push(txt(tr("Требуется STOP без аварий"),13.,SUB));
+                    danger=true;
+                    submit_icon="save";
+                    submit=Some((tr("Записать"),Msg::Workspace(Route::Plc(crate::plc::Event::Confirm))));
+                }
                 Dialog::Result(ok, title, message) => {
                     heading = title.clone();
                     let (key, fg, bg, status) = if *ok {

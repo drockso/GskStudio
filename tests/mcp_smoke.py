@@ -252,6 +252,7 @@ def run(host, tmp, cnc):
         assert set(schemas["cnc_read"]["bank"]["enum"]) == {"K","D","T","C"}
         assert "plc_parameters" in schemas["cnc_read"]["kind"]["enum"]
         assert "plc_parameters" not in schemas["change_plan"]["kind"]["enum"]
+        assert "plc_bit" in schemas["change_plan"]["kind"]["enum"]
         assert {"cnc_read","upload_plan","confirm","history_list"} <= names
         assert not {"navigate","dialog","studio_state","editor","dashboard"} & names
         assert call("capabilities")["api"]==2
@@ -394,12 +395,57 @@ def run(host, tmp, cnc):
                 assert life["total"] == 3
                 assert [row["used"] for row in life["rows"]] == ["11", "22", "33"]
                 assert all(row["group"] == 2 for row in life["rows"])
+                k = dict(kind="plc_bit", number=11, bit=0, value="1")
+                def allow_plc(on):
+                    flag = tmp / "allow-plc"
+                    flag.touch() if on else flag.unlink()
+                    for _ in range(120):
+                        if call("capabilities")["permissions"]["plc"] == on:
+                            return
+                        time.sleep(.025)
+                    raise AssertionError("PLC policy not applied")
+                assert not call("capabilities")["permissions"]["plc"]
+                call("change_plan",**k,fail=True)
+                allow_plc(True)
+                for bad in [dict(number=9),dict(number=80),dict(value="2"),dict(axis=1)]:
+                    call("change_plan",**(k | bad),fail=True)
+                stale = call("change_plan",**k)
+                allow_plc(False)
+                allow_plc(True)
+                call("confirm",token=stale["token"],fail=True)
+                count = len(rm.writes)
+                stale = call("change_plan",**k)
+                rm.k11 ^= 2
+                call("confirm",token=stale["token"],fail=True)
+                rm.k11 = 96
+                for reason in ["running", "alarm", "access", "emergency"]:
+                    plan = call("change_plan",**k)
+                    rm.fault = reason
+                    call("confirm",token=plan["token"],fail=True)
+                    rm.fault = None
+                assert len(rm.writes) == count
+                plan = call("change_plan",**k)
+                assert (plan["raw_before"], plan["raw_expected"]) == (96,97)
+                checked = confirm(plan)
+                assert rm.k11 == 97 and checked["raw_observed"] == "97"
+                assert checked["source"] == "MCP" and checked["status"] == "verified"
+                call("confirm",token=plan["token"],fail=True)
+                for reason in ["lost","adjacent"]:
+                    rm.k11 = 96
+                    plan = call("change_plan",**k)
+                    rm.fault = reason
+                    err = call("confirm",token=plan["token"],fail=True)
+                    assert ("unconfirmed" if reason == "lost" else "mismatch") in str(err), err
+                    rm.fault = None
+                assert len(rm.writes) == count+3 and not rm.errors
+                allow_plc(False)
                 call("change_plan",**param,bit=3,value="1",fail=True)
                 (tmp/"allow-data").touch()
                 for _ in range(120):
                     if call("capabilities")["permissions"]["data"]:
                         break
                     time.sleep(.025)
+                call("change_plan",**k,fail=True)
                 change=call("change_plan",**param,bit=3,value="1")
                 confirm(change)
                 assert rm.param==15

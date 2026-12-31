@@ -36,7 +36,11 @@ impl Studio {
                 badge(range, VIOLET, TINT),
                 txt(source, 13., SUB),
                 space::horizontal(),
-                badge(tr("Только чтение"), GREEN, SOFT)
+                if bank == Bank::K {
+                    badge(format!("{} · K0010–K0079", tr("Изменить")), VIOLET, TINT)
+                } else {
+                    badge(tr("Только чтение"), GREEN, SOFT)
+                }
             ]
             .spacing(10)
             .align_y(Center),
@@ -348,7 +352,12 @@ fn k_guide<'a>(p: &'a crate::plc::Panel, sample: &'a crate::plc::Sample) -> El<'
                         if on { WHITE } else { SUB },
                         if on { PURPLE } else { SOFT }
                     ),
-                    details
+                    details,
+                    if n >= 10 {
+                        chip(tr("Изменить"), false, msg(Event::Edit(n, bit))).into()
+                    } else {
+                        badge(tr("Только чтение"), SUB, SOFT)
+                    }
                 ]
                 .spacing(8)
                 .align_y(Center)

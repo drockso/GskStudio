@@ -19,6 +19,7 @@ pub enum Kind {
     SetToolAbrL,
     SetToolAbrR,
     SetWormOffset,
+    SetPlcData,
 }
 use Kind::*;
 impl Kind {
@@ -62,13 +63,16 @@ impl Target {
     pub fn validate(self) -> io::Result<()> {
         if self.kind.parameter() != self.axis.is_some()
             || self.axis.is_some_and(|a| a > 5)
-            || (self.kind == SetParamBitValue) != self.bit.is_some()
+            || matches!(self.kind, SetParamBitValue | SetPlcData) != self.bit.is_some()
             || self.bit.is_some_and(|b| b > 7)
         {
             return Err(invalid("GSKRM · axis 0–5 · bit 0–7"));
         }
         if self.kind.variable() && !matches!(self.index,100..=199|500..=999) {
             return Err(invalid("GSKRM · #100–199 / #500–999"));
+        }
+        if self.kind == SetPlcData && !(10..=79).contains(&self.index) {
+            return Err(invalid("GSKRM · K0010–K0079"));
         }
         if self.kind.parameter() && self.index > 9999 {
             return Err(invalid("GSKRM · 0000–9999"));
@@ -89,6 +93,7 @@ impl Target {
             ),
             SetToolOffsetL | SetToolAbrL => format!("H{n:02}"),
             SetToolOffsetR | SetToolAbrR => format!("D{n:02}"),
+            SetPlcData => format!("K{n:04}.{}", self.bit.unwrap_or(0)),
             SetWormOffset => format!("№ {n}"),
         }
     }
@@ -102,7 +107,7 @@ impl Target {
                 Err(invalid("SetMacroEmpty"))
             };
         }
-        if self.kind.parameter() || self.kind == SetWormOffset {
+        if self.kind.parameter() || matches!(self.kind, SetWormOffset | SetPlcData) {
             let v = s.parse::<i32>().map_err(|_| invalid("GSKRM · INT32"))?;
             if self.bit.is_some() && !matches!(v, 0 | 1) {
                 return Err(invalid("GSKRM · 0 / 1"));
@@ -159,6 +164,9 @@ pub struct Change {
 }
 impl Change {
     pub fn new(target: Target, original: Scalar, text: &str) -> io::Result<Self> {
+        if target.kind == SetPlcData && !matches!(original, Scalar::Integer(0..=255)) {
+            return Err(invalid("GSKRM · K byte"));
+        }
         let after = target.parse_value(text)?;
         let before = target.visible(original);
         if before == after {
@@ -206,6 +214,13 @@ impl Change {
                 };
                 v.extend(bits.to_le_bytes());
             }
+            (SetPlcData, Scalar::Integer(0 | 1)) => {
+                // GSKRM_SetPlcData: little-endian type, start, byte count, then data.
+                let Scalar::Integer(byte @ 0..=255) = self.expected() else {
+                    return Err(invalid("GSKRM · K byte"));
+                };
+                v.extend([0xb0, b'K', 0, lo, hi, 1, 0, byte as u8]);
+            }
             (SetWormOffset, Scalar::Integer(x)) => {
                 v.extend([0x62, lo, hi]);
                 v.extend(x.to_le_bytes())
@@ -235,6 +250,12 @@ fn fetch(s: &mut (impl Read + Write), field: Field) -> io::Result<Vec<u8>> {
 fn current(s: &mut (impl Read + Write), t: Target) -> io::Result<Scalar> {
     t.validate()?;
     let n = t.index;
+    if t.kind == SetPlcData {
+        let ty = u16::from(b'K');
+        let data = fetch(s, Field::Plc(ty, n))?;
+        let [byte] = super::telemetry::plc_values(&data, ty, n)?;
+        return Ok(Scalar::Integer(i32::from(byte)));
+    }
     if t.kind.variable() {
         return Ok(
             super::value(&exchange(s, Query::Variable(n))?)?.map_or(Scalar::Empty, Scalar::Float)
@@ -289,7 +310,7 @@ fn apply(
     if !matches!(access.as_slice(), [2] | [2, _]) {
         return Err(invalid("GSKRM · GetRMPurview ≠ 2"));
     }
-    if current(s, c.target)? != c.original {
+    if c.target.kind != SetPlcData && current(s, c.target)? != c.original {
         return Err(invalid("GSKRM · stale"));
     }
     let emergency = match fetch(s, Field::Emergency) {
@@ -302,6 +323,10 @@ fn apply(
     }
     if number(&fetch(s, Field::State)?)? != 1 {
         return Err(invalid("GSKRM · STOP"));
+    }
+    // K is a full-byte write. Recheck all eight bits as late as possible.
+    if c.target.kind == SetPlcData && current(s, c.target)? != c.original {
+        return Err(invalid("GSKRM · stale"));
     }
     before_send()?;
     exchange(s, Query::DataWrite(&c))?;

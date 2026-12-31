@@ -60,7 +60,7 @@ fn plc_read(ty: u16, start: u16, count: u16) -> Vec<u8> {
     }
     v
 }
-fn plc_values<const N: usize>(b: &[u8], ty: u16, start: u16) -> io::Result<[u8; N]> {
+pub(super) fn plc_values<const N: usize>(b: &[u8], ty: u16, start: u16) -> io::Result<[u8; N]> {
     if word(b, 0)? != ty || word(b, 2)? != start || usize::from(word(b, 4)?) != N {
         return Err(invalid("PLC · address"));
     }

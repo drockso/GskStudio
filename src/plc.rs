@@ -170,6 +170,9 @@ pub enum Event {
     Bank(Bank),
     Query(String),
     Expand(u16, bool),
+    Edit(u16, u8),
+    Confirm,
+    Written(Result<changes::Entry, String>),
     Nonzero,
     Page(usize),
     Read,
@@ -179,6 +182,85 @@ impl Studio {
     pub fn plc_event(&mut self, e: Event) -> Task<Msg> {
         let p = &mut self.workspace.plc;
         match e {
+            Event::Confirm
+                if self.page == Page::Plc
+                    && self.busy.is_none()
+                    && !self.headless
+                    && p.bank == Bank::K =>
+            {
+                let Dialog::PlcWrite(n, bit, old, opened) = self.modal else {
+                    return Task::none();
+                };
+                let model = self.lib.model;
+                let Ok(cfg) = config(&self.lib.net) else {
+                    return Task::none();
+                };
+                let flag = cfg.cancelled;
+                self.modal = Dialog::None;
+                self.busy = Some((
+                    Action::Stat,
+                    flag.clone(),
+                    format!("{} · K{n:04}.{bit}", tr("Записать")),
+                ));
+                return progress::worker(move || {
+                    use gskrm::data::{Kind, Scalar, Target};
+                    let result = (|| {
+                        let target = Target {
+                            kind: Kind::SetPlcData,
+                            index: n,
+                            axis: None,
+                            bit: Some(bit),
+                        };
+                        let sample = changes::inspect(cfg.address, model, target)?;
+                        if sample.raw != Scalar::Integer(i32::from(old)) {
+                            return Err(changes::describe("GSKRM · stale"));
+                        }
+                        let plan = sample.review(if old & (1 << bit) == 0 { "1" } else { "0" })?;
+                        changes::commit(plan, model, changes::Origin::GUI, || {
+                            !flag.load(Ordering::SeqCst)
+                                && opened.elapsed().as_secs() < changes::TTL
+                        })
+                    })();
+                    Msg::Workspace(Route::Plc(Event::Written(result)))
+                });
+            }
+            Event::Confirm => return Task::none(),
+            Event::Written(result) => {
+                self.busy = None;
+                self.cancelling = false;
+                self.changes.refresh(true);
+                let mut ok = false;
+                let detail = match result {
+                    Ok(row) => {
+                        ok = row.status == changes::Status::Verified;
+                        let outcome = row
+                            .error
+                            .as_deref()
+                            .map(changes::describe)
+                            .or_else(|| {
+                                row.raw_observed
+                                    .map(|b| format!("K{:04} = {b}", row.target.index))
+                            })
+                            .unwrap_or_default();
+                        format!(
+                            "{} · {} → {} · {}\n{}",
+                            row.target.address(),
+                            row.before,
+                            row.requested,
+                            row.status.title(),
+                            outcome
+                        )
+                    }
+                    Err(e) => e,
+                };
+                if ok {
+                    self.notice = detail.replace('\n', " · ");
+                    return self.plc_event(Event::Read);
+                }
+                p.samples[Bank::K as usize] = None;
+                self.modal = Dialog::Result(false, tr("Бит PLC").into(), detail);
+                return Task::none();
+            }
             Event::Done(bank, result) => {
                 self.busy = None;
                 self.cancelling = false;
@@ -192,6 +274,20 @@ impl Studio {
                 return Task::none();
             }
             _ if self.page != Page::Plc || self.busy.is_some() || self.modal != Dialog::None => {
+                return Task::none();
+            }
+            Event::Edit(n, bit) => {
+                if !self.headless
+                    && p.bank == Bank::K
+                    && self.lib.model == Model::Mdi
+                    && (10..=79).contains(&n)
+                    && bit < 8
+                    && let Some(s) = &p.samples[Bank::K as usize]
+                    && let Some(&v) = s.values.get(n as usize)
+                    && let Ok(old) = u8::try_from(v)
+                {
+                    return self.modal(Dialog::PlcWrite(n, bit, old, std::time::Instant::now()));
+                }
                 return Task::none();
             }
             Event::Bank(b) => {
@@ -288,6 +384,54 @@ impl Panel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    #[ignore = "run python tests/mcp_smoke.py"]
+    fn plc_gui_loopback() {
+        use iced::futures::{StreamExt, executor::block_on};
+        use iced_runtime::{Action as Effect, task::into_stream};
+        let base = PathBuf::from(std::env::var("GSK_TEST_HOME").unwrap());
+        assert!(
+            base.join("mcp-smoke").is_file() && library::save_path().unwrap().starts_with(&base)
+        );
+        let mut app = Studio::default();
+        app.page = Page::Plc;
+        app.lib.model = Model::Mdi;
+        app.lib.net = [
+            "127.0.0.1".into(),
+            std::env::var("GSK_TEST_CNC").unwrap(),
+            "0".into(),
+        ];
+        fn step(app: &mut Studio, msg: Msg) {
+            if let Some(mut actions) = into_stream(app.update(msg)) {
+                while let Some(action) = block_on(actions.next()) {
+                    if let Effect::Output(next) = action {
+                        step(app, next);
+                    }
+                }
+            }
+        }
+        let plc = |e| Msg::Workspace(Route::Plc(e));
+        step(&mut app, plc(Event::Read));
+        step(&mut app, plc(Event::Edit(9, 0)));
+        assert_eq!(app.modal, Dialog::None);
+        step(&mut app, plc(Event::Edit(11, 5)));
+        assert!(matches!(app.modal, Dialog::PlcWrite(11, 5, 96, _)));
+        step(&mut app, Msg::Back);
+        step(&mut app, plc(Event::Confirm));
+        assert!(app.busy.is_none());
+        step(&mut app, plc(Event::Edit(11, 5)));
+        step(&mut app, plc(Event::Confirm));
+        assert_eq!(app.modal, Dialog::None);
+        assert_eq!(
+            app.workspace.plc.samples[0].as_ref().unwrap().values[11],
+            64
+        );
+        let row = &app.changes.rows[0];
+        assert_eq!(row.source, changes::Origin::GUI);
+        assert_eq!(row.target.address(), "K0011.5");
+        assert_eq!(row.status, changes::Status::Verified);
+    }
+
     #[derive(Default)]
     struct Mock {
         input: io::Cursor<Vec<u8>>,

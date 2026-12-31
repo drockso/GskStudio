@@ -11,11 +11,24 @@ pub(crate) struct Scope {
     pub port: String,
     pub files: Arc<AtomicU64>,
     pub file_epoch: u64,
+    pub plc_revision: Arc<AtomicU64>,
+    pub plc_epoch: u64,
     pub revision: Arc<AtomicU64>,
     pub closed: Arc<AtomicBool>,
     pub epoch: u64,
 }
 impl Scope {
+    pub fn plc_enabled(&self) -> bool {
+        self.plc_epoch & 1 != 0
+            && !self.closed.load(Ordering::SeqCst)
+            && self.plc_epoch == self.plc_revision.load(Ordering::SeqCst)
+    }
+    fn permits(&self, plc: bool) -> bool {
+        if plc { self.plc_enabled() } else { self.enabled() }
+    }
+    fn version(&self, plc: bool) -> u64 {
+        if plc { self.plc_epoch } else { self.epoch }
+    }
     pub fn enabled(&self) -> bool {
         self.epoch & 1 != 0
             && !self.closed.load(Ordering::SeqCst)
@@ -105,12 +118,18 @@ impl Studio {
         )?;
         let ip = config(&self.lib.net)?.address;
         let scope = self.mcp.data_scope.as_ref();
+        let plc = if action == "confirm" {
+            self.mcp.data_plan.as_ref().is_some_and(|p| p.plan.change.target.kind == Kind::SetPlcData)
+        } else {
+            address(a)?.kind == Kind::SetPlcData
+        };
         if action != "read" {
+            let allowed = if plc { self.lib.mcp_plc_write } else { self.lib.mcp_data_write };
             check(
-                self.headless
-                    && self.lib.mcp_data_write
-                    && scope.is_some_and(|p| p.enabled() && p.ip == self.lib.net[0]),
-                "CNC data writes disabled or target differs from operator settings",
+                self.headless && allowed
+                    && scope.is_some_and(|p| p.permits(plc) && p.ip == self.lib.net[0]),
+                if plc { "PLC writes disabled or target differs from operator settings" }
+                else { "CNC data writes disabled or target differs from operator settings" },
             )?;
         }
         if action == "confirm" {
@@ -120,13 +139,13 @@ impl Studio {
             let scope = scope.unwrap();
             check(
                 pending.token == token
-                    && pending.epoch == scope.epoch
+                    && pending.epoch == scope.version(plc)
                     && pending.plan.sample.ip == ip,
                 "Invalid token or changed connection",
             )?;
             let started = Instant::now();
             let row = changes::commit(pending.plan, self.lib.model, Origin::MCP, || {
-                connected() && scope.enabled() && started.elapsed() < Duration::from_secs(24)
+                connected() && scope.permits(plc) && started.elapsed() < Duration::from_secs(24)
             })?;
             if row.status != Status::Verified {
                 return Err(format!(
@@ -164,11 +183,11 @@ impl Studio {
         }
         let plan = sample.review(&text)?;
         check(
-            scope.is_some_and(|s| s.enabled()) && connected(),
+            scope.is_some_and(|s| s.permits(plc)) && connected(),
             "Permission revoked or client disconnected",
         )?;
         let token = random_key()?;
-        let epoch = scope.unwrap().epoch;
+        let epoch = scope.unwrap().version(plc);
         let result = json!({"ip":ip,"model":sample.model,"port":6000,"change":plan.change,"raw_before":sample.raw,"raw_expected":plan.change.expected(),"token":token,"expires_seconds":changes::TTL});
         self.mcp.data_plan = Some(PendingData { token, plan, epoch });
         Ok(result)

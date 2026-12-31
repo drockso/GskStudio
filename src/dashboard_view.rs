@@ -1010,6 +1010,7 @@ fn dashboard_preview() {
         ("tools",1060,660),
         ("plc",1060,660),
         ("plcbits",1060,660),
+        ("plcwrite",1060,660),
         ("plct",1060,660),
         ("journal",1060,660),
         ("macros",1060,660),
@@ -1116,7 +1117,8 @@ fn dashboard_preview() {
                     number,group:None,values:if number==3 {["102.287","0.001","1.2","-0.01"]} else {["0","0","0","0"]}.map(str::to_string).to_vec(),at:"18:54:01".into()
                 }).collect());
             }
-            "plc" | "plcbits" | "plct" => {
+            "plc" | "plcbits" | "plcwrite" | "plct" => {
+                app.modal=Dialog::None;
                 app.page = Page::Plc;
                 app.lib.model = Model::Mdi;
                 let b = if name=="plct" {crate::plc::Bank::T} else {crate::plc::Bank::K};
@@ -1125,10 +1127,11 @@ fn dashboard_preview() {
                 for (i,key) in ["RESB","RSJG","MTCC","OVRI","SPVO","SDST","MTSS","SPDR"].iter().enumerate(){
                     ld.bits.insert((10,i as u8),crate::ld2::Symbol{code:key.to_string(),description:format!("Sample ladder comment for bit {i}")});
                 }
-                app.workspace.plc.query=if name=="plcbits" {"K10".into()}else{String::new()};
+                app.workspace.plc.query=if matches!(name,"plcbits"|"plcwrite") {"K10".into()}else{String::new()};
                 app.workspace.plc.samples[b as usize] = Some(crate::plc::Sample{
                     at:"12:20:00".into(),values:(0..=b.last()).map(|i|i32::from(i)*5%256).collect(),ladder:Some(Ok(ld))
                 });
+                if name=="plcwrite" {let _=app.plc_event(crate::plc::Event::Edit(10,3));}
             }
             "journal"=>app.page=Page::History,
             "macros"=>{

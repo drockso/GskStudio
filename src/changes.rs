@@ -45,6 +45,9 @@ impl Sample {
     }
 }
 fn connect_for(ip: Ipv4Addr, model: Model, kind: Kind) -> io::Result<Reader> {
+    if kind == Kind::SetPlcData && model != Model::Mdi {
+        return Err(io::Error::other("PLC · 980MDi"));
+    }
     model.check_network().map_err(io::Error::other)?;
     if kind.parameter() {
         Reader::connect_parameters(ip, model.name())
@@ -232,7 +235,7 @@ pub fn commit(
 pub fn describe(err: &str) -> String {
     match err {
         // GSKRM SDK: NCRM_ERR_CNCMODE. STOP alone does not grant writes.
-        "GSK RM 0x0007 (0x31)" => format!(
+        "GSK RM 0x0007 (0x31)" | "GSK RM 0x0007 (0xB0)" => format!(
             "{}\n{err}",
             tr("ЧПУ отклонило запись параметра в текущем режиме или состоянии. Проверьте режим и разрешение записи параметров на стойке.")
         ),
@@ -1401,5 +1404,6 @@ pub fn label(kind: Kind) -> &'static str {
         SetToolAbrL => "Износ по длине",
         SetToolAbrR => "Износ по радиусу",
         SetWormOffset => "Компенсация шага",
+        SetPlcData => "Бит PLC",
     })
 }

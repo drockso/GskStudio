@@ -20,6 +20,7 @@ pub enum Event {
     Port(String),
     AllowWrite(bool),
     AllowData(bool),
+    AllowPlc(bool),
     Toggle,
     Rotate,
     CopyUrl,
@@ -349,6 +350,25 @@ impl Studio {
                 }
                 return task;
             }
+            AllowPlc(enabled) => {
+                if self.read_only && enabled {
+                    p.error = tr("Библиотека только для чтения. Изменения временные.").into();
+                    return task;
+                }
+                if !enabled {
+                    for s in p.session.iter().chain(&p.legacy){s.allow_plc(false);}
+                }
+                self.lib.mcp_plc_write = enabled;
+                if let Err(e) = self.lib.save() {
+                    self.lib.mcp_plc_write = false;
+                    p.error = e.to_string();
+                    p.stop();
+                    self.lib.mcp_enabled = false;
+                } else if enabled {
+                    for s in p.session.iter().chain(&p.legacy){s.allow_plc(true);}
+                }
+                return task;
+            }
             AllowWrite(enabled) => {
                 p.invalidate_plan();
                 if self.read_only {
@@ -598,8 +618,14 @@ mod tests {
         std::thread::spawn(move || {
             let mut allowed = false;
             let mut allowed_data = false;
+            let mut allowed_plc = false;
             for _ in 0..600 {
                 std::thread::sleep(Duration::from_millis(100));
+                let plc = base.join("allow-plc").exists();
+                if plc != allowed_plc {
+                    allowed_plc = plc;
+                    let _ = tx.unbounded_send(Msg::Mcp(Event::AllowPlc(plc)));
+                }
                 let data = base.join("allow-data").exists();
                 if data != allowed_data {
                     allowed_data = data;

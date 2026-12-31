@@ -36,6 +36,7 @@ class RM(socketserver.TCPServer):
         self.mask = 8
         self.program = b'O0002.CNC'
         self.writes = []
+        self.k11 = 96
         self.errors = []
 
     def handle_error(self, request, client_address):
@@ -46,8 +47,17 @@ class RM(socketserver.TCPServer):
         if op in (0x20,0x12):
             return 0, struct.pack("<H",len(self.program))+self.program
         if op == 0xa5:
+            if args == struct.pack("<HHH", ord("K"), 11, 1):
+                return 0, args + bytes([self.k11, 167])
             assert args == struct.pack("<HHH", ord("K"), 0, 80)
-            return 0, args + bytes(11) + bytes([96, 128]) + bytes(67) + bytes([167])
+            return 0, args + bytes(11) + bytes([self.k11, 128]) + bytes(67) + bytes([167])
+        if op == 0xb0:
+            assert args[:-1] == struct.pack("<HHH", ord("K"), 11, 1)
+            self.writes.append((op, args))
+            self.k11 = args[-1] ^ (2 if self.fault == "adjacent" else 0)
+            if self.fault == "lost":
+                return None
+            return 0, b""
         if op == 0xa8:
             assert args==b"O0001.CNC"
             self.program=args
@@ -143,6 +153,14 @@ def exercise_changes(host, env, tmp, call, wait):
             call("cnc_changes", "read", **data, fail=True)
             assert len(rm.writes) == count
             print("GUI parameter read, bit write and verification for 7 models, model mismatch blocked")
+            rm.model = b"980MDiH"
+            from cnc_fixture import Cnc
+            with Cnc() as ladder:
+                subprocess.run([host, "--ignored", "plc_gui_loopback"],
+                               env=dict(env, GSK_TEST_CNC=str(ladder.port)), check=True)
+                assert all(r[3] == 63 for r in ladder.requests)
+            assert len(rm.writes) == count + 1 and rm.k11 == 64
+            print("PLC GUI review, cancel, single K bit write, readback and audit OK")
         finally:
             rm.shutdown()
             thread.join()

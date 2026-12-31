@@ -206,7 +206,7 @@ const SPECS: &[(&str, &str, &str, &str)] = &[
         "change_plan",
         "kind",
         "operation number bit axis field index value",
-        "Read before preparing a change. parameter: number,axis,optional bit. macro: number, operation clear or set. tool_offset: number and field. pitch: index. Decimal value as string. No writes.",
+        "Read before preparing a change. parameter: number,axis,optional bit. macro: number, operation clear or set. tool_offset: number and field. pitch: index. plc_bit: K byte number 10-79, bit 0-7, value 0 or 1. Requires separate PLC permission. Writes the whole byte after checking all bits. Decimal value as string. No writes.",
     ),
     (
         "confirm",
@@ -247,6 +247,7 @@ fn choices(tool: &str, k: &str) -> &'static str {
             "history_list" => "all transfer change",
             "diagnostic_read" => "diagnostic plc",
             "cnc_read" => "parameter macro tool_offset tool_life pitch plc_parameters",
+            "change_plan" => "parameter macro tool_offset pitch plc_bit",
             _ => "parameter macro tool_offset pitch",
         },
         _ => "",
@@ -346,6 +347,11 @@ fn err(e: impl ToString) -> String {
 fn params(a: &V, write: bool) -> Res<V> {
     let kind = string(a, "kind")?;
     let field = match kind.as_str() {
+        "plc_bit" if write => {
+            only(a, "kind number bit value")?;
+            check(a["bit"].is_number() && matches!(a["value"].as_str(), Some("0" | "1")), "K bit and value 0 or 1 required")?;
+            Kind::SetPlcData
+        }
         "parameter" => {
             only(
                 a,
@@ -585,7 +591,7 @@ impl Api {
         match name {
             "capabilities" => {
                 return Ok(
-                    json!({"api":2,"model":s.lib.model.name(),"ip":s.lib.net[0],"port":s.lib.net[1],"permissions":{"files":s.file_permission(),"data":scope.enabled()},"supported_operations":{"panel":mdi,"plc_parameters":mdi,"gskrm_parameters":s.lib.model.check_network().is_ok(),"mdi_data":mdi,"snapshots":s.lib.model.files()},"active_job":self.running.as_ref().map(|j|&j.id),"language":Language::active().code()}),
+                    json!({"api":2,"model":s.lib.model.name(),"ip":s.lib.net[0],"port":s.lib.net[1],"permissions":{"files":s.file_permission(),"data":scope.enabled(),"plc":scope.plc_enabled()},"supported_operations":{"panel":mdi,"plc_parameters":mdi,"gskrm_parameters":s.lib.model.check_network().is_ok(),"mdi_data":mdi,"snapshots":s.lib.model.files()},"active_job":self.running.as_ref().map(|j|&j.id),"language":Language::active().code()}),
                 );
             }
             "parameter_lookup" => {

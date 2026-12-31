@@ -83,6 +83,10 @@ impl Studio {
             txt(tr("Макропеременные, параметры, коррекции и компенсация шага. Требуется отдельное подтверждение MCP."),13.,if self.lib.mcp_data_write { AMBER } else { SUB }),
             txt(tr("Для отправки системных файлов NCDATA нужны оба разрешения."),13.,SUB),
             line(LINE_COLOR),
+            permission(self.lib.mcp_plc_write, tr("Разрешить ИИ изменять биты PLC"))
+                .on_toggle(|v|Msg::Mcp(E::AllowPlc(v))),
+            txt(tr("Только K0010–K0079. ИИ может самостоятельно подтвердить запись через MCP."),13.,if self.lib.mcp_plc_write { AMBER } else { SUB }),
+            line(LINE_COLOR),
             row![
                 container(txt(p.url(), 15., VIOLET).font(rows::MONO))
                     .padding(12)

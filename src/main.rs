@@ -179,6 +179,7 @@ enum Dialog {
     Transfer(Action),
     Result(bool, String, String),
     ClearLog,
+    PlcWrite(u16,u8,u8,std::time::Instant),
     DeleteRemote(deletion::Plan),
     ProgramMenu(iced::Point),
 }
@@ -1231,7 +1232,7 @@ impl Studio {
         use editor::Event as Ed;
         let free = self.busy.is_none() && self.modal == Dialog::None;
         match msg {
-            Msg::Workspace(r) if free || self.modal==Dialog::Settings || matches!(r,Route::ToolDone(_) | Route::ToolProgress(..) | Route::Plc(plc::Event::Done(..))) => return self.route(r),
+            Msg::Workspace(r) if free || self.modal==Dialog::Settings || matches!(r,Route::ToolDone(_) | Route::ToolProgress(..) | Route::Plc(plc::Event::Done(..) | plc::Event::Written(..) | plc::Event::Confirm)) => return self.route(r),
             Msg::Workspace(_) => return Task::none(),
             Msg::DismissMenu => {
                 if matches!(self.modal,Dialog::File(_)|Dialog::ProgramMenu(_)){self.modal=Dialog::None;}

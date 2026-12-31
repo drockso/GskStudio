@@ -285,6 +285,7 @@ impl Studio {
     pub(super) fn dispatch_tool(&mut self, name: &str, a: &V, tasks: &mut Vec<Task<Msg>>, connected: impl Fn() -> bool) -> Res<V> {
         let op = a["action"].as_str().unwrap_or("");
         if name == "cnc_changes" {
+            check(a["function"] != "SetPlcData", "Use MCP v2 change_plan for PLC bits")?;
             return self.data_tool(a, connected);
         }
         // Permission belongs to the local operator. Check at dispatch time, including

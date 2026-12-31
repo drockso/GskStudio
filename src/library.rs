@@ -25,6 +25,8 @@ pub struct Library {
     #[serde(default)]
     pub mcp_data_write: bool,
     #[serde(default)]
+    pub mcp_plc_write: bool,
+    #[serde(default)]
     pub mcp_port: Option<u16>,
     pub folders: Vec<Folder>,
     pub stars: HashSet<PathBuf>,

@@ -13,6 +13,7 @@ pub(super) struct Session {
     pub tx: mpsc::UnboundedSender<Arc<Call>>,
     policy: Arc<AtomicU64>,
     data_policy: Arc<AtomicU64>,
+    plc_policy: Arc<AtomicU64>,
     closed: Arc<AtomicBool>,
 }
 impl Drop for Session {
@@ -36,6 +37,13 @@ impl Session {
             Ordering::SeqCst,
         );
     }
+    pub fn allow_plc(&self, allowed: bool) {
+        let old = self.plc_policy.load(Ordering::SeqCst);
+        self.plc_policy.store(
+            (old & !1).wrapping_add(2) | u64::from(allowed),
+            Ordering::SeqCst,
+        );
+    }
     pub fn spawn(gui: &Studio) -> std::io::Result<Self> {
         let lib = gui.lib.clone();
         let language = Language::active();
@@ -44,12 +52,14 @@ impl Session {
         let port = gui.mcp.port.clone();
         let policy = Arc::new(AtomicU64::new(u64::from(lib.mcp_cnc_write)));
         let data_policy = Arc::new(AtomicU64::new(u64::from(lib.mcp_data_write)));
+        let plc_policy = Arc::new(AtomicU64::new(u64::from(lib.mcp_plc_write)));
         let closed = Arc::new(AtomicBool::new(false));
         let (tx, rx) = mpsc::unbounded::<Arc<Call>>();
         let session = Self {
             tx,
             policy: policy.clone(),
             data_policy: data_policy.clone(),
+            plc_policy: plc_policy.clone(),
             closed: closed.clone(),
         };
         std::thread::Builder::new()
@@ -72,6 +82,8 @@ impl Session {
                     port: app.lib.net[1].clone(),
                     files: policy.clone(),
                     file_epoch: policy.load(Ordering::SeqCst),
+                    plc_revision: plc_policy.clone(),
+                    plc_epoch: plc_policy.load(Ordering::SeqCst),
                     revision: data_policy.clone(),
                     closed: closed.clone(),
                     epoch: data_policy.load(Ordering::SeqCst),
@@ -117,6 +129,12 @@ impl Session {
                                 }
                                 app.mcp.data_scope.as_mut().unwrap().file_epoch = current;
                                 app.lib.mcp_cnc_write = current & 1 != 0;
+                                let plc_epoch = plc_policy.load(Ordering::SeqCst);
+                                if app.mcp.data_scope.as_ref().unwrap().plc_epoch != plc_epoch {
+                                    app.mcp.data_plan = None;
+                                    app.mcp.data_scope.as_mut().unwrap().plc_epoch = plc_epoch;
+                                }
+                                app.lib.mcp_plc_write = plc_epoch & 1 != 0;
                                 let epoch = data_policy.load(Ordering::SeqCst);
                                 if app.mcp.data_scope.as_ref().unwrap().epoch != epoch {
                                     app.mcp.data_plan = None;
