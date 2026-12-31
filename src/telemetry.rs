@@ -135,7 +135,7 @@ impl Field {
             }
             PlcK => plc_read(u16::from(b'K'), 0, 80),
             Plc(t, n) => plc_read(t, n, 1),
-            PanelBank(t @ (88 | 89)) => plc_read(t, 18, 12),
+            PanelBank(t @ (88 | 89)) => plc_read(t, 0, 128),
             Pitch(n) => index(0x61, n),
             Offset(n, k @ 0..=3) => {
                 let [a, b] = n.to_le_bytes();
@@ -291,8 +291,8 @@ impl Field {
 pub struct PanelData {
     pub mode: u32,
     pub state: u32,
-    pub x: [u8; 12],
-    pub y: [u8; 12],
+    pub x: [u8; 128],
+    pub y: [u8; 128],
 }
 impl Monitor {
     pub fn plc_k(&mut self, reader: &mut Reader, cancel: &impl Fn() -> bool) -> io::Result<[u8; 80]> {
@@ -311,7 +311,7 @@ impl Monitor {
         let mut read = |bank: u8| {
             let ty = u16::from(bank);
             let b = self.fetch(reader, PanelBank(ty), cancel)?;
-            plc_values(&b, ty, 18)
+            plc_values(&b, ty, 0)
         };
         Ok(PanelData {
             mode,

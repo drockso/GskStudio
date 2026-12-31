@@ -12,7 +12,8 @@ impl Studio {
                             })).collect::<Vec<_>>();
                             json!({"at":s.at,"age_ms":s.received.elapsed().as_millis(),"interval_ms":s.interval.map(|t|t.as_millis()),
                                 "mode":dashboard::mode_label(v.mode),"state":dashboard::state_label(v.state),
-                                "x18_29":v.x,"y18_29":v.y,"signals":signals})
+                                "x0_127":&v.x[..],"y0_127":&v.y[..],
+                                "x18_29":&v.x[18..30],"y18_29":&v.y[18..30],"signals":signals})
                         });
         Ok(
             json!({"read_only":true,"raw":p.raw,"busy":p.busy,"watch":p.watch,"stale":p.stale(),"error":p.error,

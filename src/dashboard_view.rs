@@ -1031,8 +1031,8 @@ fn dashboard_preview() {
                 data: crate::gskrm::telemetry::PanelData {
                     mode: 0,
                     state: 1,
-                    x: [0; 12],
-                    y: [1, 0, 10, 0, 2, 128, 0, 7, 2, 0, 0, 0],
+                    x: [0; 128],
+                    y: { let mut y = [0; 128]; y[18..30].copy_from_slice(&[1, 0, 10, 0, 2, 128, 0, 7, 2, 0, 0, 0]); y },
                 },
                 at: "13:12:34.120".into(),
                 received: std::time::Instant::now(),

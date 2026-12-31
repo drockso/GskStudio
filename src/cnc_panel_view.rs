@@ -227,11 +227,11 @@ fn registers(p: &Panel, bank: char, names: &HashMap<String, &str>) -> El<'static
     let bank_data = p
         .sample
         .as_ref()
-        .map(|s| if input { s.data.x } else { s.data.y });
-    for i in 0..12 {
+        .map(|s| if input { &s.data.x } else { &s.data.y });
+    for i in p.first..p.first + 16 {
         let value = bank_data.map(|bytes| bytes[i]);
         let mut r = row![
-            txt(format!("{bank}{}", i + 18), 13., INK)
+            txt(format!("{bank}{i}"), 13., INK)
                 .font(rows::MONO)
                 .width(44)
         ]
@@ -246,7 +246,7 @@ fn registers(p: &Panel, bank: char, names: &HashMap<String, &str>) -> El<'static
             } else {
                 (MINT, GREEN)
             };
-            let address = format!("{bank}{}.{bit}", 18 + i);
+            let address = format!("{bank}{i}.{bit}");
             let name = names.get(&address).copied().unwrap_or("");
             let cell = container(bold(
                 if value.is_none() {
@@ -318,7 +318,19 @@ fn raw(p: &Panel) -> El<'static> {
             .align_y(Center),
         )
     }
+    let mut ranges = Row::new().spacing(4);
+    for first in (0..128).step_by(16) {
+        let (bg, fg) = if first == p.first { (VIOLET, WHITE) } else { (WHITE, INK) };
+        ranges = ranges.push(
+            button(bold(format!("{first}–{}", first + 15), 12., fg).width(Fill).align_x(Center))
+                .width(Fill)
+                .padding([8, 1])
+                .style(btn(bg, if first == p.first { VIOLET } else { TINT }, EDGE, fg, 7.))
+                .on_press(msg(E::Range(first))),
+        );
+    }
     column![
+        ranges,
         row![registers(p, 'X', &names), registers(p, 'Y', &names)].spacing(GAP),
         block(changes)
     ]

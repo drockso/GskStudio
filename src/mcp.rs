@@ -468,10 +468,10 @@ mod tests {
     fn panel_mcp_reads_mapped_signals() {
         let mut app=Studio{page:Page::Panel,..Default::default()};
         app.lib.model = Model::Mdi;
-        let mut x=[0;12];
-        x[4]=32;
+        let mut x=[0;128];
+        x[22]=32;
         app.cnc_panel.sample=Some(Arc::new(cnc_panel::Sample{
-            data:gskrm::telemetry::PanelData{mode:0,state:1,x,y:[0;12]},
+            data:gskrm::telemetry::PanelData{mode:0,state:1,x,y:[0;128]},
             at:"12:01:02.321".into(),received:std::time::Instant::now(),interval:None,
         }));
         assert!(tools::validate("panel",&json!({"action":"press"})).is_err());
@@ -486,6 +486,9 @@ mod tests {
             .find(|v| v["name"] == "START")
             .unwrap();
         assert_eq!(start["input"], true);
+        assert_eq!(r["sample"]["x0_127"][22],32);
+        assert_eq!(r["sample"]["x18_29"][4],32);
+        assert_eq!(r["sample"]["y0_127"].as_array().unwrap().len(),128);
         assert_eq!(start["lamp"], false);
         assert!(work.is_empty());
         app.run_tool("panel",&json!({"action":"raw","flag":true}),&mut work).unwrap();

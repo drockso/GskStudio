@@ -15,6 +15,7 @@ pub enum Event {
     Watch,
     Stop,
     Raw(bool),
+    Range(usize),
     Guide,
     Standard(bool),
     Frame(u64, Arc<Sample>),
@@ -34,8 +35,8 @@ impl Bit {
     pub fn address(self, bank: char) -> String {
         format!("{bank}{}.{}", self.0, self.1)
     }
-    pub fn on(self, data: &[u8; 12]) -> bool {
-        data[(self.0 - 18) as usize] & (1 << self.1) != 0
+    pub fn on(self, data: &[u8; 128]) -> bool {
+        data[self.0 as usize] & (1 << self.1) != 0
     }
 }
 #[derive(Clone, Copy)]
@@ -149,6 +150,7 @@ pub struct Panel {
     pub watch: bool,
     pub busy: bool,
     pub raw: bool,
+    pub first: usize,
     pub standard: bool,
     pub guide: bool,
     pub error: Option<String>,
@@ -209,7 +211,7 @@ impl Panel {
                         if (a ^ b) & mask != 0 {
                             self.changes.push_front((
                                 s.at.clone(),
-                                Bit(18 + idx as u8, bit).address(bank),
+                                Bit(idx as u8, bit).address(bank),
                                 b & mask != 0,
                             ));
                         }
@@ -246,6 +248,12 @@ impl Studio {
             }
             Event::Stop => {
                 p.stop();
+                return Task::none();
+            }
+            Event::Range(first) => {
+                if first < 128 && first % 16 == 0 {
+                    p.first = first;
+                }
                 return Task::none();
             }
             Event::Raw(raw) => {
@@ -358,10 +366,22 @@ mod tests {
             data: PanelData {
                 mode: 0,
                 state: 1,
-                x: [0; 12],
-                y: [1, 0, 10, 0, 2, 128, 0, 7, 2, 0, 0, 0],
+                x: [0; 128],
+                y: { let mut y = [0; 128]; y[18..30].copy_from_slice(&[1, 0, 10, 0, 2, 128, 0, 7, 2, 0, 0, 0]); y },
             },
         }
+    }
+    #[test]
+    fn raw_panel_changes_include_both_ends() {
+        let mut panel = Panel::default();
+        let mut s = sample();
+        panel.accept(0, Arc::new(s.clone()));
+        s.data.x[0] = 1;
+        s.data.y[2] = 2;
+        s.data.y[127] = 128;
+        panel.accept(0, Arc::new(s));
+        let addresses: Vec<_> = panel.changes.iter().map(|c| c.1.as_str()).collect();
+        assert_eq!(addresses, ["Y127.7", "Y2.1", "X0.0"]);
     }
     #[test]
     fn panel_press_is_independent_from_lamp() {
@@ -374,7 +394,7 @@ mod tests {
         assert!(app.cnc_panel.changes.is_empty());
         assert!(STATUS[1].y.unwrap().on(&s.data.y));
         assert!(MODES[0].y.unwrap().on(&s.data.y));
-        s.data.x[4] = 32;
+        s.data.x[22] = 32;
         assert!(cycle(false)[0].x.unwrap().on(&s.data.x));
         assert!(!cycle(true)[0].x.unwrap().on(&s.data.x));
         assert!(!cycle(false)[0].y.unwrap().on(&s.data.y));

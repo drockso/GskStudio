@@ -599,8 +599,8 @@ mod tests {
             for expected in [
                 &[0x10, 0][..],
                 &[0x11, 0],
-                &[0xa5, 88, 0, 18, 0, 12, 0],
-                &[0xa5, 89, 0, 18, 0, 12, 0],
+                &[0xa5, 88, 0, 0, 0, 128, 0],
+                &[0xa5, 89, 0, 0, 0, 128, 0],
             ] {
                 let mut request = vec![0; 14 + expected.len()];
                 peer.read_exact(&mut request).unwrap();
@@ -609,11 +609,13 @@ mod tests {
                 reply[12] = expected[0];
                 if expected[0] == 0xa5 {
                     reply.extend(&expected[1..]);
-                    reply.extend(if expected[1] == 89 {
-                        [1, 0, 10, 0, 2, 128, 0, 7, 2, 0, 0, 0]
-                    } else {
-                        [0; 12]
-                    });
+                    let mut bank = [0; 128];
+                    if expected[1] == 89 {
+                        bank[0] = 1;
+                        bank[22] = 2;
+                        bank[127] = 128;
+                    }
+                    reply.extend(bank);
                 } else {
                     reply.extend([expected[0] - 0x10, 0, 0, 0]);
                 }
@@ -628,10 +630,11 @@ mod tests {
         let mut m = telemetry::Monitor::default();
         let data = m.panel(&mut reader, &|| false).unwrap();
         assert_eq!(
-            (data.mode, data.state, data.y[4], data.y[5]),
+            (data.mode, data.state, data.y[22], data.y[127]),
             (0, 1, 2, 128)
         );
-        assert_eq!(data.x, [0; 12]);
+        assert_eq!(data.y[0], 1);
+        assert_eq!(data.x, [0; 128]);
         assert_eq!(
             m.panel(&mut reader, &|| true).unwrap_err().kind(),
             io::ErrorKind::Interrupted

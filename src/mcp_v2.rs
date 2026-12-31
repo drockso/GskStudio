@@ -134,7 +134,7 @@ const SPECS: &[(&str, &str, &str, &str)] = &[
         "panel_read",
         "",
         "layout include_raw",
-        "Read-only panel sample for 980MDi. Poll job_status.",
+        "Read-only panel sample for 980MDi. include_raw returns x0_127 and y0_127 byte arrays. Poll job_status.",
     ),
     (
         "diagnostic_read",
@@ -510,6 +510,8 @@ impl Api {
             }
             if r.op == "panel" && r.args["include_raw"] != true {
                 if let Some(row) = data["sample"].as_object_mut() {
+                    row.remove("x0_127");
+                    row.remove("y0_127");
                     row.remove("x18_29");
                     row.remove("y18_29");
                 }
