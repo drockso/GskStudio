@@ -19,6 +19,7 @@ pub struct State {
     pub interface: bool,
     pub group: String,
     pub plc: crate::plc::Panel,
+    pub servo: crate::servo::Panel,
     pub tool: Option<Vec<ToolRow>>,
     pub tool_error: Option<String>,
     pub life: bool,
@@ -60,6 +61,7 @@ pub enum Route {
     Tools(bool),
     Group(String),
     Plc(crate::plc::Event),
+    Servo(crate::servo::Event),
     ReadTool,
     ToolProgress(u16, u16),
     ToolDone(Result<Vec<ToolRow>, String>),
@@ -215,6 +217,7 @@ impl Studio {
                 self.workspace.tool_error = None;
             }
             Group(_) => (),
+            Servo(e) => return self.servo_event(e),
             Plc(e) => return self.plc_event(e),
             ReadTool => {
                 if self.busy.is_some() || self.changes.review.is_some() {

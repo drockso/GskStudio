@@ -253,6 +253,10 @@ def run(host, tmp, cnc):
         assert "plc_parameters" in schemas["cnc_read"]["kind"]["enum"]
         assert "plc_parameters" not in schemas["change_plan"]["kind"]["enum"]
         assert "plc_bit" in schemas["change_plan"]["kind"]["enum"]
+        assert {"servo","servo_backups"} <= set(schemas["cnc_read"]["kind"]["enum"])
+        assert "servo" not in schemas["change_plan"]["kind"]["enum"]
+        assert call("capabilities")["supported_operations"]["servo"]
+        call("cnc_read",kind="servo",number=1,fail=True)
         assert {"cnc_read","upload_plan","confirm","history_list"} <= names
         assert not {"navigate","dialog","studio_state","editor","dashboard"} & names
         assert call("capabilities")["api"]==2

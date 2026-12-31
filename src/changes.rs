@@ -410,7 +410,7 @@ pub type AxisNames = [Option<char>; 6];
 
 // Use the same parameter indices as the editor. A compact list of active axes
 // from the dashboard cannot establish the slot of a disabled or missing axis.
-fn axis_names(model: Model, mut read: impl FnMut(Target) -> io::Result<Scalar>) -> Result<AxisNames, String> {
+pub(crate) fn axis_names(model: Model, mut read: impl FnMut(Target) -> io::Result<Scalar>) -> Result<AxisNames, String> {
     let mut names = [None; 6];
     for (slot, name) in names.iter_mut().enumerate() {
         let target = Target {

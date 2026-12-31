@@ -146,7 +146,7 @@ const SPECS: &[(&str, &str, &str, &str)] = &[
         "cnc_read",
         "kind",
         "number axis index group tool_index from to protocol range hide_empty bank nonzero",
-        "parameter: number and axis. macro: from/to or range=all|system, poll job_status. tool_offset: optional number. tool_life: group, optional tool_index. Omit the index to read the entire table. pitch: index. plc_parameters: read-only 980MDi, bank K (0-79, GSKRM), D (0-999), T or C (0-199, Modbus). Optional inclusive from/to and nonzero filter. K includes symbols and comments from the active LD2 when available. T/C are not verified DT/DC presets.",
+        "parameter: number and axis. macro: from/to or range=all|system, poll job_status. tool_offset: optional number. tool_life: group, optional tool_index. Omit the index to read the entire table. pitch: index. plc_parameters: read-only 980MDi, bank K (0-79, GSKRM), D (0-999), T or C (0-199, Modbus). Optional inclusive from/to and nonzero filter. K includes symbols and comments from the active LD2 when available. T/C are not verified DT/DC presets. servo: live 980MDi Modbus equipment, raw load/backlash and CNC axis parameters via GSKRM, not drive-internal settings. servo_backups: list /user/SERVO SPR copies.",
     ),
     (
         "parameter_lookup",
@@ -246,7 +246,7 @@ fn choices(tool: &str, k: &str) -> &'static str {
         "kind" => match tool {
             "history_list" => "all transfer change",
             "diagnostic_read" => "diagnostic plc",
-            "cnc_read" => "parameter macro tool_offset tool_life pitch plc_parameters",
+            "cnc_read" => "parameter macro tool_offset tool_life pitch plc_parameters servo servo_backups",
             "change_plan" => "parameter macro tool_offset pitch plc_bit",
             _ => "parameter macro tool_offset pitch",
         },
@@ -591,7 +591,7 @@ impl Api {
         match name {
             "capabilities" => {
                 return Ok(
-                    json!({"api":2,"model":s.lib.model.name(),"ip":s.lib.net[0],"port":s.lib.net[1],"permissions":{"files":s.file_permission(),"data":scope.enabled(),"plc":scope.plc_enabled()},"supported_operations":{"panel":mdi,"plc_parameters":mdi,"gskrm_parameters":s.lib.model.check_network().is_ok(),"mdi_data":mdi,"snapshots":s.lib.model.files()},"active_job":self.running.as_ref().map(|j|&j.id),"language":Language::active().code()}),
+                    json!({"api":2,"model":s.lib.model.name(),"ip":s.lib.net[0],"port":s.lib.net[1],"permissions":{"files":s.file_permission(),"data":scope.enabled(),"plc":scope.plc_enabled()},"supported_operations":{"panel":mdi,"plc_parameters":mdi,"servo":mdi,"gskrm_parameters":s.lib.model.check_network().is_ok(),"mdi_data":mdi,"snapshots":s.lib.model.files()},"active_job":self.running.as_ref().map(|j|&j.id),"language":Language::active().code()}),
                 );
             }
             "parameter_lookup" => {
@@ -628,6 +628,15 @@ impl Api {
             "session_settings" => {
                 Language::parse(a["language"].as_str().unwrap()).activate_local();
                 return Ok(json!({"language":Language::active().code()}));
+            }
+            "cnc_read" if a["kind"] == "servo" || a["kind"] == "servo_backups" => {
+                only(a, "kind")?;
+                check(mdi, "980MDi / 980MDi-H")?;
+                let cfg=config(&s.lib.net)?;
+                if a["kind"]=="servo_backups" {
+                    return Ok(json!({"files":crate::servo::backups(cfg)?}));
+                }
+                return Ok(json!(crate::servo::read(cfg.address,s.lib.model,||!connected())?));
             }
             "cnc_read" if a["kind"] == "plc_parameters" => {
                 use crate::plc::Bank;

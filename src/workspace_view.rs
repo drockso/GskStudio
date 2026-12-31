@@ -76,7 +76,7 @@ impl Studio {
                     tabs.push(space::horizontal())
                         .push(badge(tr("Только чтение"), GREEN, WHITE));
             }
-            Page::Changes | Page::Macros | Page::Plc | Page::Data => {
+            Page::Changes | Page::Macros | Page::Plc | Page::Servo | Page::Data => {
                 let k = self.changes.kind;
                 let edit = p == Page::Changes;
                 for (name, on, msg) in [
@@ -89,6 +89,11 @@ impl Studio {
                         tr("Параметры PLC"),
                         p == Page::Plc,
                         Msg::Page(Page::Plc),
+                    ),
+                    (
+                        tr("Параметры сервоприводов"),
+                        p == Page::Servo,
+                        Msg::Page(Page::Servo),
                     ),
                     (
                         tr("Макропеременные"),
@@ -107,10 +112,14 @@ impl Studio {
                     ),
                     (tr("Снимки"), p == Page::Data, Msg::Page(Page::Data)),
                 ] {
-                    if matches!(msg, Msg::Page(Page::Plc)) && self.lib.model != Model::Mdi {
+                    if matches!(msg, Msg::Page(Page::Plc | Page::Servo)) && self.lib.model != Model::Mdi {
                         continue;
                     }
-                    tabs = tabs.push(chip(name, on, msg));
+                    let mut tab = chip(name, on, msg);
+                    if self.lib.model == Model::Mdi && self.width - self.sidebar_width() < 935. {
+                        tab = tab.padding([8, 5]);
+                    }
+                    tabs = tabs.push(tab);
                 }
                 return tabs.wrap().into();
             }
