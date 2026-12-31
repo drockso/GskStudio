@@ -18,6 +18,10 @@
           <Directory Id="INSTALLFOLDER" Name="GSK Studio">
             <Component Id="Studio" Guid="61F1909D-F574-4DA8-ABC2-FEA1598799ED" Win64="yes">
               <File Id="StudioExe" Source="target\release\gsk-studio.exe" />
+              <File Id="InterLicense" Source="fonts\Inter.txt" />
+              <File Id="NotoLicense" Source="fonts\Noto.txt" />
+              <File Id="CascadiaLicense" Source="fonts\Cascadia.txt" />
+              <File Id="GskLicense" Name="gsk-rust-LICENSE.txt" Source="vendor\gsk\LICENSE" />
               <Shortcut Directory="ProgramMenuFolder" Id="StartStudio" Name="GSK Studio" Target="[#StudioExe]" WorkingDirectory="INSTALLFOLDER" Icon="Studio.exe" />
               <RegistryValue Root="HKCU" Key="Software\drockso\GskStudio" Name="Location" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
               <RemoveFolder Id="RemoveStudioDir" Directory="INSTALLFOLDER" On="uninstall" />
