@@ -544,6 +544,30 @@ impl Monitor {
         u16::try_from(count).map_err(|_| invalid("GSKRM · tool count"))
     }
 
+    /// Some 980MDi controllers report 33 slots but only accept H/D 1..=32.
+    /// Keep a valid final row on inclusive controllers. Only a rejected first
+    /// column at the upper boundary can end an otherwise complete table.
+    pub fn offset_row(
+        &mut self,
+        reader: &mut Reader,
+        number: u16,
+        last_in_table: bool,
+        cancel: &impl Fn() -> bool,
+    ) -> Result<Option<Vec<String>>, String> {
+        let mut values = Vec::with_capacity(4);
+        for col in 0..4 {
+            let field = Offset(number, col);
+            match self.detail(reader, field, cancel) {
+                Ok(value) => values.push(value),
+                Err(e) if last_in_table && number > 1 && col == 0
+                    && matches!(e.get_ref().and_then(|err| err.downcast_ref::<super::ObservationError>()),
+                                Some(super::ObservationError(4))) => return Ok(None),
+                Err(e) => return Err(format!("{field:?} · {e}")),
+            }
+        }
+        Ok(Some(values))
+    }
+
     /// Explicit, one-off reads for the details page. Raw controller units, no
     /// assumed scaling or conversion of PLC address types.
     pub fn detail(

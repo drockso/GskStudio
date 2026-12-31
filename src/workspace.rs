@@ -116,14 +116,23 @@ pub fn read_tools(
     if end < start {
         return Ok(rows);
     }
-    let mut field = |f| monitor.detail(&mut reader, f, &cancel)
-        .map_err(|e| format!("{f:?} · {e}"));
-    let life = group.map(|g| field(Field::GroupLife(g))).transpose()?;
+    let field = |monitor: &mut Monitor, reader: &mut gskrm::Reader, f| {
+        monitor.detail(reader, f, &cancel).map_err(|e| format!("{f:?} · {e}"))
+    };
+    let life = group.map(|g| field(&mut monitor, &mut reader, Field::GroupLife(g))).transpose()?;
     for n in start..=end {
         let values = if let (Some(g), Some(life)) = (group, &life) {
-            vec![life.clone(), field(Field::Used(g, n))?, field(Field::ToolState(g, n))?]
+            vec![
+                life.clone(),
+                field(&mut monitor, &mut reader, Field::Used(g, n))?,
+                field(&mut monitor, &mut reader, Field::ToolState(g, n))?,
+            ]
         } else {
-            (0..4).map(|k| field(Field::Offset(n, k))).collect::<Result<Vec<_>, _>>()?
+            let Some(values) = monitor.offset_row(&mut reader, n, number.is_none() && n == end, &cancel)? else {
+                progress(n - 1, n - 1);
+                break;
+            };
+            values
         };
         rows.push(ToolRow { number: n, group, values, at: library::now() });
         progress(n - start + 1, end - start + 1);

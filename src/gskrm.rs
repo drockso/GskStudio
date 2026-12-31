@@ -130,6 +130,16 @@ impl Query<'_> {
         Ok(b)
     }
 }
+#[derive(Debug)]
+struct ObservationError(u16);
+
+impl std::fmt::Display for ObservationError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "GSKRM 0x{:04X}", self.0)
+    }
+}
+impl std::error::Error for ObservationError {}
+
 fn exchange(s: &mut (impl Read + Write), query: Query) -> io::Result<Vec<u8>> {
     let request = query.packet()?;
     let body = transact(s, &request)?;
@@ -157,7 +167,7 @@ fn exchange(s: &mut (impl Read + Write), query: Query) -> io::Result<Vec<u8>> {
             } else {
                 io::ErrorKind::InvalidInput
             },
-            format!("GSKRM 0x{status:04X}"),
+            ObservationError(status),
         ));
     }
     if matches!(query, Query::Variable(_)) && status == 0x10 {

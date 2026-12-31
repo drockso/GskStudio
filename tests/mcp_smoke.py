@@ -346,6 +346,18 @@ def run(host, tmp, cnc):
                 assert table["rows"][2]["length_wear"] == "-0.125"
                 assert table["rows"][2]["radius_wear"] == "0.0625"
                 assert table["rows"][-1]["length"] == "0"
+                # Real 980MDi reports 33, rejects H33 and accepts H1..32.
+                rm.offset_count = 33
+                rm.offset_error = bytes([0, 33, 0, 0, 0])
+                bounded = call("cnc_read", kind="tool_offset")
+                assert bounded["total"] == 32 and bounded["rows"][-1]["number"] == 32
+                call("cnc_read", kind="tool_offset", number=33, fail=True)
+                rm.offset_error = bytes([0, 2, 0, 0, 0])
+                call("cnc_read", kind="tool_offset", fail=True)
+                rm.offset_count = 2
+                rm.offset_error = bytes([0, 2, 0, 0, 1])
+                call("cnc_read", kind="tool_offset", fail=True)
+                rm.offset_count, rm.offset_error = 32, None
                 life = call("cnc_read", kind="tool_life", group=2)
                 assert life["total"] == 3
                 assert [row["used"] for row in life["rows"]] == ["11", "22", "33"]

@@ -28,6 +28,8 @@ class RM(socketserver.TCPServer):
         super().__init__(("127.0.0.1", 6000), Handler)
         self.macro = struct.pack("<fB", 2.5, 0)
         self.param, self.pitch, self.tools = 7, 42, {}
+        self.offset_count = 32
+        self.offset_error = None
         self.fault = None
         self.model = b"980MDiH"
         self.address = (777, 2)
@@ -73,6 +75,8 @@ class RM(socketserver.TCPServer):
             assert path == 0 and group == 2 and 1 <= index <= 3
             return 0, struct.pack("<I", index * 11) if op == 0x76 else bytes([1])
         if op == 0x41:
+            if args == self.offset_error:
+                return 4, b""
             assert len(args) == 5 and args[0] == 0 and 1 <= int.from_bytes(args[1:3], "little") <= 32 and max(args[3:]) < 2
             return 0, self.tools.get(args, bytes(4))
         if op in (0x51, 0x31, 0x42, 0x62):
@@ -108,7 +112,7 @@ class RM(socketserver.TCPServer):
             10: bytes([1 if self.fault == "access" else 2]),
             0x81: struct.pack("<II", int(self.fault == "alarm"), 0),
             0x11: struct.pack("<I", 2 if self.fault == "running" else 1),
-            0x40: struct.pack("<I", 32),
+            0x40: struct.pack("<I", self.offset_count),
             0x60: struct.pack("<I", 8),
         }[op]
 
