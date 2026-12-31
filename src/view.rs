@@ -528,7 +528,12 @@ impl Studio {
         } else {
             self.items.len()
         };
-        if !matches!(self.page,Page::Macros|Page::Status|Page::Panel|Page::Mcp|Page::Changes|Page::History) {title = title.push(badge(count.to_string(), VIOLET, color!(0xe9e6ff)));}
+        if self.favorites_active() && self.workspace.matching_files > 0 {
+            let shown = crate::i18n::render("{shown} из {total}", &[&count, &self.workspace.matching_files]);
+            title = title.push(badge(shown, VIOLET, color!(0xe9e6ff)));
+        } else if !matches!(self.page,Page::Macros|Page::Status|Page::Panel|Page::Mcp|Page::Changes|Page::History) {
+            title = title.push(badge(count.to_string(), VIOLET, color!(0xe9e6ff)));
+        }
         if let Page::Folder(i) = self.page {
             if self.lib.folder(i).is_some_and(|f| f.parent == 0) {
                 title = title.push(action(
@@ -810,6 +815,13 @@ impl Studio {
                 .id("files")
                 .width(Fill)
                 .into()
+        } else if self.favorites_active() && self.workspace.matching_files > 0 {
+            empty(
+                "fav",
+                tr("Нет избранных файлов"),
+                tr("Здесь есть файлы, но ни один из них не отмечен звездой."),
+                action(tr("Снять фильтр «Избранное»"), "x", true, Msg::Workspace(Route::Favorites)).into(),
+            )
         } else if !self.query.is_empty() || self.filter != Filter::All {
             empty(
                 "search",
@@ -833,7 +845,7 @@ impl Studio {
                 details,
                 action(tr("Получить список"), "download", true, Msg::Refresh).into(),
             )
-        } else if self.page == Page::Stars || self.workspace.favorites {
+        } else if self.page == Page::Stars {
             empty(
                 "star",
                 tr("Здесь будет избранное"),

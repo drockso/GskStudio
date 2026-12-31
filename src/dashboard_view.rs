@@ -1004,6 +1004,9 @@ fn dashboard_preview() {
         ("macros",1060,660),
         ("settings",1060,660),
         ("snapshots",1060,660),
+        ("favoritesempty",1060,660),
+        ("favorites",1360,830),
+        ("favoritesoff",1060,660),
     ] {
         if name.starts_with("panel") {
             app.page = Page::Panel;
@@ -1084,6 +1087,22 @@ fn dashboard_preview() {
             }
             "settings"=>{let _=app.modal(Dialog::Settings);}
             "snapshots"=>{app.modal=Dialog::None;app.page=Page::Data;}
+            "favoritesempty" | "favorites" | "favoritesoff" => {
+                let mut demo = Studio::default();
+                demo.lib.model = Model::Mdi;
+                let id = demo.lib.create(0, "Top milling".into());
+                demo.lib.folders[0].custom_name = true;
+                demo.lib.folders[0].files = (1000..1015)
+                    .map(|n| PathBuf::from(format!("O{n}.CNC")))
+                    .collect();
+                if name != "favoritesempty" {
+                    demo.lib.stars.insert("O1006.CNC".into());
+                    demo.lib.stars.insert("O1007.CNC".into());
+                }
+                demo.workspace.favorites = name != "favoritesoff";
+                let _ = demo.navigate(Page::Folder(id));
+                app = demo;
+            }
             _=>()
         }
         app.width = width as f32;

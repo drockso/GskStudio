@@ -14,6 +14,8 @@ pub struct State {
     pc_search: (String, Filter),
     cnc_search: String,
     pub favorites: bool,
+    // Files matching the current folder, query and type, before the star filter.
+    pub matching_files: usize,
     pub interface: bool,
     pub tool_index: String,
     pub group: String,
@@ -150,8 +152,12 @@ impl Studio {
                 return self.navigate(page);
             }
             Favorites => {
+                if !matches!(self.page, Page::All | Page::Folder(_)) {
+                    return Task::none();
+                }
+                self.remember_files();
                 self.workspace.favorites = !self.workspace.favorites;
-                return self.reset_rows();
+                return self.restore_files();
             }
             ResetFiles => {
                 if self.page != Page::Machine {
@@ -422,6 +428,9 @@ pub struct FileSelection {
     pub paths: HashSet<PathBuf>,
 }
 impl Studio {
+    pub fn favorites_active(&self) -> bool {
+        matches!(self.page, Page::All | Page::Folder(_)) && self.workspace.favorites
+    }
     pub fn remember_files(&mut self) {
         if self.headless || !matches!(self.page, Page::All | Page::Folder(_) | Page::Machine) {
             return;
@@ -522,6 +531,42 @@ mod tests {
         assert_eq!(s.items[0].path, paths[0]);
         let _ = s.navigate(Page::Machine);
         assert_eq!(s.query, "machine");
+    }
+    #[test]
+    fn favorites_count_matches_without_stars_and_keeps_other_filters() {
+        let mut s = Studio::default();
+        let id = s.lib.create(0, "Test".into());
+        let cnc = PathBuf::from("Part.CNC");
+        let text = PathBuf::from("Part.txt");
+        s.lib.folders[0].files = vec![cnc.clone(), cnc.clone(), text.clone(), "Other.CNC".into()];
+        s.lib.stars.insert(text);
+        let _ = s.navigate(Page::Folder(id));
+        let _ = s.update(Msg::Query("Part".into()));
+        let _ = s.update(Msg::Filter(Filter::Cnc));
+        let _ = s.route(Route::Favorites);
+        assert!(s.favorites_active() && s.items.is_empty());
+        assert_eq!(s.workspace.matching_files, 1);
+        let _ = s.route(Route::Favorites);
+        assert_eq!(s.page, Page::Folder(id));
+        assert_eq!(s.filter, Filter::Cnc);
+        assert_eq!(s.query, "Part");
+        assert_eq!(s.items[0].path, cnc);
+
+        let _ = s.route(Route::Favorites);
+        let _ = s.update(Msg::Query("No match".into()));
+        assert_eq!(s.workspace.matching_files, 0);
+        let _ = s.update(Msg::Escape);
+        assert!(s.favorites_active() && s.query.is_empty());
+        assert_eq!(s.workspace.matching_files, 2);
+        let _ = s.update(Msg::Escape);
+        assert!(!s.favorites_active());
+        assert_eq!(s.items.len(), 2);
+
+        s.lib.folders[0].files.clear();
+        let _ = s.route(Route::Favorites);
+        assert_eq!(s.workspace.matching_files, 0);
+        let _ = s.navigate(Page::Machine);
+        assert!(!s.favorites_active());
     }
     #[test]
     fn setup_disarms_previous_review_and_stops_observation() {

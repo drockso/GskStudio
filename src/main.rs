@@ -553,14 +553,12 @@ impl Studio {
     }
     fn rebuild(&mut self) {
         let mut items = Vec::new();
+        let favorites_only = self.page == Page::Stars || self.favorites_active();
+        let mut matching_files = 0;
         let search = self.query.trim().to_lowercase();
         let mut seen = HashSet::new();
         let mut add = |path: &Path, id, project: &str, location: &str| {
             if !seen.insert(path.to_owned()) {
-                return;
-            }
-            let favorite = self.lib.stars.contains(path);
-            if (self.page == Page::Stars || self.workspace.favorites) && !favorite {
                 return;
             }
             let name = basename(path);
@@ -574,12 +572,17 @@ impl Studio {
             {
                 return;
             }
-            let meta = self.metadata.get(path).cloned();
-            if self.filter == Filter::Changed && meta.as_ref().and_then(|m| m.changed) != Some(true)
+            let meta = self.metadata.get(path);
+            if self.filter == Filter::Changed && meta.and_then(|m| m.changed) != Some(true)
             {
                 return;
             }
-            if self.filter == Filter::Missing && !meta.as_ref().is_some_and(|m| m.missing) {
+            if self.filter == Filter::Missing && !meta.is_some_and(|m| m.missing) {
+                return;
+            }
+            matching_files += 1;
+            let favorite = self.lib.stars.contains(path);
+            if favorites_only && !favorite {
                 return;
             }
             items.push(Item {
@@ -588,7 +591,7 @@ impl Studio {
                 folder: id,
                 project: project.into(),
                 location: location.into(),
-                meta,
+                meta: meta.cloned(),
                 favorite,
             });
         };
@@ -653,6 +656,7 @@ impl Studio {
             let visible: HashSet<_> = items.iter().map(|f| &f.path).collect();
             self.selection.paths.retain(|p| visible.contains(p));
         }
+        self.workspace.matching_files = matching_files;
         self.items = items;
     }
     fn refresh_meta(&mut self) -> Task<Msg> {
@@ -1609,6 +1613,9 @@ impl Studio {
                 if !self.query.is_empty() {
                     self.query.clear();
                     return self.reset_rows();
+                }
+                if self.favorites_active() {
+                    return self.route(Route::Favorites);
                 }
             }
             Msg::Back | Msg::Escape => return self.modal(Dialog::None),

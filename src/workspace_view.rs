@@ -19,6 +19,25 @@ pub(super) fn chip(label: &str, on: bool, msg: Msg) -> Button<'_, Msg> {
         ))
         .on_press(msg)
 }
+
+fn favorites_button(active: bool) -> Button<'static, Msg> {
+    let (label, glyph, bg, hover, stroke, fg) = if active {
+        (tr("Только избранные"), "fav", PURPLE, VIOLET, PURPLE, WHITE)
+    } else {
+        (tr("Избранное"), "star", WHITE, TINT, EDGE, SUB)
+    };
+    let mut content = row![icon(glyph, 16., fg), bold(label, 13., fg)]
+        .spacing(7)
+        .align_y(Center);
+    if active {
+        content = content.push(icon("x", 14., fg));
+    }
+    button(content)
+        .padding([8, 11])
+        .style(btn(bg, hover, stroke, fg, 9.))
+        .on_press(go(R::Favorites))
+}
+
 impl Studio {
     pub(super) fn settings_tabs(&self) -> El<'_> {
         let ui = self.workspace.interface;
@@ -35,24 +54,24 @@ impl Studio {
         let mut tabs = Row::new().spacing(5).align_y(Center).width(Fill);
         match p {
             Page::Status | Page::Panel => {
-                for (s, label) in [
-                    (Section::Overview, tr("Обзор")),
-                    (Section::Alarms, tr("Аварии")),
-                    (Section::Details, tr("Диагностика")),
-                ] {
-                    tabs = tabs.push(chip(
+                let section = |label, s| {
+                    chip(
                         label,
                         p == Page::Status && self.dashboard.section == s,
                         go(R::Monitor(s)),
-                    ))
-                }
+                    )
+                };
+                tabs = tabs.push(section(tr("Обзор"), Section::Overview));
                 if self.lib.model == Model::Mdi {
                     tabs = tabs.push(chip(
                         tr("Панель ЧПУ"),
                         p == Page::Panel,
                         Msg::Page(Page::Panel),
-                    ))
+                    ));
                 }
+                tabs = tabs
+                    .push(section(tr("Аварии"), Section::Alarms))
+                    .push(section(tr("Диагностика"), Section::Details));
                 tabs =
                     tabs.push(space::horizontal())
                         .push(badge(tr("Только чтение"), GREEN, WHITE));
@@ -113,14 +132,17 @@ impl Studio {
                     .push(chip(tr("На компьютере"), pc, go(R::Files)))
                     .push(chip(tr("На станке"), !pc, Msg::Page(Page::Machine)));
                 if pc {
+                    tabs = tabs
+                        .push(
+                            container(space::horizontal())
+                                .width(1)
+                                .height(20)
+                                .style(fill(EDGE, 0.)),
+                        )
+                        .push(favorites_button(self.workspace.favorites));
                     if matches!(p, Page::Folder(_)) {
-                        tabs = tabs.push(chip(tr("Все файлы"), false, Msg::Page(Page::All)))
+                        tabs = tabs.push(chip(tr("Вся библиотека"), false, Msg::Page(Page::All)));
                     }
-                    tabs = tabs.push(space::horizontal()).push(chip(
-                        tr("Избранное"),
-                        self.workspace.favorites,
-                        go(R::Favorites),
-                    ))
                 }
             }
         }

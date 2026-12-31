@@ -656,3 +656,9 @@ O8999.CNC занят другой программой. Файл сохранё�
 Запись через GSKRM после подтверждения	Writes via GSKRM after confirmation	Schreiben über GSKRM nach Bestätigung	Escritura por GSKRM tras confirmar	Écriture par GSKRM après confirmation	确认后通过 GSKRM 写入
 К списку переменных	Back to variables	Zur Variablenliste	Volver a variables	Retour aux variables	返回变量列表
 Сохраните изменения перед переходом к MCP.	Save changes before opening MCP.	Vor dem Öffnen von MCP Änderungen speichern.	Guarde los cambios antes de abrir MCP.	Enregistrez les modifications avant d’ouvrir MCP.	打开 MCP 前请保存更改。
+Только избранные	Favorites only	Nur Favoriten	Solo favoritos	Favoris uniquement	仅显示收藏
+Вся библиотека	Entire library	Ganze Bibliothek	Toda la biblioteca	Toute la bibliothèque	全部文件库
+{shown} из {total}	{shown} of {total}	{shown} von {total}	{shown} de {total}	{shown} sur {total}	{shown} / {total}
+Нет избранных файлов	No favorite files	Keine Favoriten	Sin archivos favoritos	Aucun fichier favori	没有收藏的文件
+Здесь есть файлы, но ни один из них не отмечен звездой.	There are files here, but none are starred.	Hier sind Dateien vorhanden, aber keine ist als Favorit markiert.	Hay archivos aquí, pero ninguno está marcado como favorito.	Il y a des fichiers ici, mais aucun n’est marqué comme favori.	此处有文件，但尚未收藏任何文件。
+Снять фильтр «Избранное»	Clear favorites filter	Favoritenfilter entfernen	Quitar filtro de favoritos	Retirer le filtre des favoris	取消收藏筛选
